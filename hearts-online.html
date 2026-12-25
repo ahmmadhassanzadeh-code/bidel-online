@@ -67,18 +67,167 @@ input:focus{outline:2px solid var(--gold)}
 .seat{display:flex;align-items:center;gap:10px;background:rgba(255,255,255,.08);border-radius:12px;padding:8px 12px;margin:6px 0;text-align:right}
 .seat .av{margin:0}.seat.empty{opacity:.5}.seat small{opacity:.7}
 .sm2{padding:3px 8px;font-size:12px;margin:2px}
-#toast{position:fixed;bottom:24px;left:50%;transform:translateX(-50%);background:#000d;border:1px solid var(--gold);padding:8px 16px;border-radius:20px;display:none;z-index:99;font-size:14px;max-width:90%;text-align:center}
+#endActions{position:relative;z-index:4}.endbtn{padding:6px 10px!important;font-size:12px!important;box-shadow:none!important;margin:4px!important}.chat{margin-top:10px;background:rgba(0,0,0,.25);border:1px solid rgba(255,255,255,.14);border-radius:14px;padding:8px}.chat-log{max-height:180px;overflow:auto;display:flex;flex-direction:column;gap:5px}.received-cards{display:flex;justify-content:center;gap:8px;margin:14px auto;flex-wrap:wrap}.received-cards .cd{pointer-events:none;transform:scale(1.08)} .chat-msg{font-size:12px;background:rgba(255,255,255,.08);border-radius:10px;padding:6px 8px;text-align:right}.chat-msg b{color:var(--gold)}.chat-quick{display:flex;gap:4px;flex-wrap:wrap;margin-top:6px}.chat-quick button{padding:5px 9px;font-size:11px;box-shadow:none}.chat-form{display:flex;gap:5px;margin-top:6px}.chat-form input{margin:0;flex:1;font-size:14px}.chat-form button{margin:0;padding:7px 10px}.profile{display:flex;gap:7px;align-items:center;justify-content:center;flex-wrap:wrap}.avatarPick{width:34px;height:34px;border-radius:50%;border:2px solid transparent;padding:0!important;box-shadow:none!important}.avatarPick.sel{border-color:var(--gold);box-shadow:0 0 10px var(--gold)!important}.leader{font-size:12px;text-align:right}.muted{opacity:.65;font-size:12px}#toast{position:fixed;bottom:24px;left:50%;transform:translateX(-50%);background:#000d;border:1px solid var(--gold);padding:8px 16px;border-radius:20px;display:none;z-index:99;font-size:14px;max-width:90%;text-align:center}
+
+/* ===== BIDEL PREMIUM MOBILE UI ===== */
+.home-badge{display:inline-flex;align-items:center;gap:6px;padding:5px 9px;border-radius:999px;background:rgba(129,199,132,.1);border:1px solid rgba(129,199,132,.25);color:#b9dfc3;font-size:10px;margin-bottom:10px}.home-badge:first-letter{color:#81c784}
+:root{--gold:#f6d365;--gold2:#f9a825;--felt1:#197345;--felt2:#082d1d;--ink:#f7faf8;--glass:rgba(8,24,18,.62)}
+html{background:#061b12}
+body{font-family:Vazirmatn,Tahoma,sans-serif;background:radial-gradient(circle at 50% -10%,#2f9b62 0%,#123f29 42%,#061b12 100%);padding:12px 12px calc(22px + env(safe-area-inset-bottom));overflow-x:hidden}
+body:before{content:"";position:fixed;inset:0;pointer-events:none;opacity:.16;background-image:radial-gradient(rgba(255,255,255,.22) 1px,transparent 1px);background-size:18px 18px;mask-image:linear-gradient(to bottom,black,transparent 75%)}
+.wrap{max-width:560px;padding-top:max(8px,env(safe-area-inset-top));position:relative}
+header{margin:2px 0 14px;position:relative}header h1{font-size:30px;letter-spacing:0;text-shadow:0 4px 18px #000b}header:after{content:"بازی چهار نفره • سریع • آنلاین";position:absolute;top:34px;font-size:10px;letter-spacing:.3px;color:#d7eee1;opacity:.72}
+.ss{font-size:26px;filter:drop-shadow(0 3px 8px #0008)}
+.panel{background:linear-gradient(180deg,rgba(17,51,35,.86),rgba(7,25,18,.78));border:1px solid rgba(246,211,101,.28);border-radius:22px;padding:18px;box-shadow:0 18px 45px rgba(0,0,0,.26),inset 0 1px rgba(255,255,255,.05);backdrop-filter:blur(12px)}
+#homeMenu{padding:22px 18px 18px;position:relative;overflow:hidden}#homeMenu:before{content:"♥  ♠  ♦  ♣";position:absolute;top:-18px;left:-12px;font-size:90px;letter-spacing:15px;color:#fff;opacity:.025;transform:rotate(-8deg)}
+#homeMenu>div:first-child{font-size:20px!important;margin-bottom:6px!important;position:relative}#homeMenu>div:first-child:after{content:"یک میز، چهار بازیکن، یک برنده";display:block;font-size:11px;color:#cfe6d8;font-weight:normal;margin-top:6px}
+#homeMenu button{width:100%;min-height:46px;margin:5px 0;border-radius:15px;position:relative;z-index:1}
+#homeMenu button:first-of-type{font-size:16px;min-height:52px;box-shadow:0 5px 0 #a47712,0 10px 24px #0005}
+#homeMenu button.s{background:rgba(255,255,255,.075);border:1px solid rgba(255,255,255,.12);box-shadow:none}
+button{border-radius:14px;background:linear-gradient(135deg,#ffe98b,#eeb12e);box-shadow:0 4px 0 #9e7410,0 8px 18px #0005}button:active{transform:translateY(2px)}button.s{border:1px solid rgba(255,255,255,.13);background:rgba(255,255,255,.09);box-shadow:inset 0 1px rgba(255,255,255,.06),0 5px 15px #0003}
+.top{margin:2px 0 9px}.sc{background:linear-gradient(180deg,rgba(4,19,13,.78),rgba(16,47,32,.78));border:1px solid rgba(255,255,255,.09);border-radius:13px;padding:5px 2px;box-shadow:0 5px 14px #0004}.sc b{font-size:18px}.sc.on{border-color:var(--gold);box-shadow:0 0 0 1px rgba(246,211,101,.25),0 0 18px rgba(246,211,101,.22)}
+.felt{padding:12px;border-radius:28px;background:radial-gradient(ellipse at center,#248e51 0%,#17683d 55%,#0b3925 100%);border:4px solid #5e3d19;box-shadow:inset 0 0 50px #000b,0 0 0 2px rgba(246,211,101,.65),0 18px 38px #0009;position:relative;overflow:hidden}.felt:after{content:"";position:absolute;inset:8px;border:1px solid rgba(255,255,255,.06);border-radius:21px;pointer-events:none}
+.bi{background:rgba(3,18,12,.42);border:1px solid rgba(255,255,255,.1);box-shadow:0 5px 15px #0004}.bi.on{border-color:var(--gold);box-shadow:0 0 0 1px rgba(246,211,101,.25),0 0 18px rgba(246,211,101,.35);animation:pulse 1.4s infinite}
+.av{width:34px;height:34px;border:2px solid rgba(255,255,255,.85);box-shadow:0 3px 10px #0007;font-size:14px}.bi.on .av{outline:2px solid var(--gold);outline-offset:3px}
+#trick{grid-template-rows:repeat(3,60px);min-height:180px}.cd{width:46px;height:66px;border-radius:8px;box-shadow:0 4px 10px #0009,inset 0 0 0 1px #d7dde0;transition:transform .15s,box-shadow .15s}.cd.sm{width:38px;height:54px}.cd.win{outline:3px solid var(--gold);box-shadow:0 0 20px rgba(246,211,101,.9),0 5px 12px #0009;animation:winner .45s ease-out}.cd.new{will-change:transform}.cc{font-size:28px}.ci{font-size:13px}
+@keyframes winner{0%{transform:scale(.9)}55%{transform:scale(1.12) rotate(-2deg)}100%{transform:scale(1)}}
+#hand{gap:4px;margin-top:14px;padding:8px 3px 4px;border-radius:18px;background:linear-gradient(180deg,rgba(0,0,0,.2),rgba(0,0,0,.05));border:1px solid rgba(255,255,255,.06)}#hand .cd{margin-left:-3px}#hand .cd:first-child{margin-left:0}#hand .cd.ok{transform:translateY(-9px);box-shadow:0 0 0 2px var(--gold),0 9px 15px #0009}#hand .cd.sel{transform:translateY(-15px);box-shadow:0 0 0 3px #66bb6a,0 10px 18px #0009}
+#msg{min-height:36px;margin:10px auto 2px;background:rgba(4,19,13,.55);border:1px solid rgba(246,211,101,.24);box-shadow:0 5px 16px #0003}
+#endActions{background:rgba(3,18,12,.48);border-color:rgba(255,255,255,.1)!important}.endbtn{border-radius:10px!important;padding:5px 9px!important;font-size:11px!important}
+.chat{background:rgba(3,18,12,.48);border:1px solid rgba(255,255,255,.09);box-shadow:0 8px 22px #0003}.chat-log{scrollbar-width:thin}.received-cards{display:flex;justify-content:center;gap:8px;margin:14px auto;flex-wrap:wrap}.received-cards .cd{pointer-events:none;transform:scale(1.08)} .chat-msg{background:rgba(255,255,255,.065);border:1px solid rgba(255,255,255,.05)}
+.room-row{background:linear-gradient(180deg,rgba(255,255,255,.08),rgba(255,255,255,.045));border-color:rgba(255,255,255,.09);padding:10px 11px;box-shadow:0 5px 15px #0002}.room-row button{border-radius:11px}
+.seat{background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.06)}
+input{background:rgba(0,0,0,.28);border-color:rgba(255,255,255,.16);min-height:44px}input:focus{outline:2px solid rgba(246,211,101,.65);border-color:var(--gold)}
+#profileStats{display:grid;grid-template-columns:repeat(3,1fr);gap:7px;margin:12px 0}.pc{background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.08);border-radius:13px;padding:8px}.pc b{display:block;color:var(--gold);font-size:11px}.pc span{display:block;font-size:18px;margin-top:3px}
+table{background:rgba(0,0,0,.15);border-radius:12px;overflow:hidden}th{background:rgba(246,211,101,.08)}th,td{border-color:rgba(255,255,255,.12)}
+@media (max-width:390px){body{padding-left:8px;padding-right:8px}.felt{padding:8px;border-width:3px}#trick{grid-template-rows:repeat(3,53px);min-height:159px}.cd{width:42px;height:61px}.cd.sm{width:35px;height:50px}#hand .cd{margin-left:-5px}.sc b{font-size:16px}}
+@media (prefers-reduced-motion:reduce){*,*:before,*:after{animation-duration:.01ms!important;transition:none!important}}
+
+/* ===== BIDEL REBUILT EMERALD & GOLD DESIGN ===== */
+:root{--gold:#e9b94f;--gold2:#9f6b18;--gold-soft:#f7df9b;--felt1:#064526;--felt2:#03190f;--ink:#f5f0df;--glass:rgba(5,16,11,.92);--line:rgba(221,171,69,.32)}
+html{background:#020a06;color-scheme:dark}
+body{font-family:Tahoma,"Vazirmatn",sans-serif;color:var(--ink);background:radial-gradient(ellipse at 50% 0%,#173b26 0%,#07170e 44%,#020805 100%) fixed;padding:12px 10px calc(22px + env(safe-area-inset-bottom));}
+body:before{opacity:.12;background-image:radial-gradient(rgba(225,185,91,.22) .7px,transparent .8px);background-size:17px 17px;mask-image:linear-gradient(to bottom,#000,transparent 82%)}
+.wrap{max-width:560px;padding-top:max(8px,env(safe-area-inset-top))}
+header{min-height:58px;margin:0 0 14px;padding:8px 12px;border:1px solid var(--line);border-radius:18px;background:linear-gradient(145deg,rgba(12,34,22,.96),rgba(2,10,6,.96));box-shadow:0 10px 28px #0009,inset 0 1px #ffffff0c}
+header h1{font-family:Georgia,Tahoma,serif;font-size:32px;font-weight:900;color:#e9b94f;letter-spacing:1px;text-shadow:0 2px 0 #69430c,0 5px 20px #d69b2b55}
+header:after{content:"بازی آنلاین کارت";top:43px;font-size:9px;color:#c5aa70;letter-spacing:1px}
+.ss{color:#d5aa55;filter:drop-shadow(0 2px 8px #d7a84a55)}.ss.r{color:#bd4740}
+.panel{background:linear-gradient(155deg,rgba(10,31,19,.98),rgba(2,11,7,.98));border:1px solid var(--line);border-radius:20px;padding:17px;box-shadow:0 16px 38px #0009,inset 0 1px #ffffff0a;backdrop-filter:blur(12px)}
+#homeMenu{padding:22px 18px 18px;text-align:center;overflow:hidden;border-color:#b68a3d66;background:radial-gradient(ellipse at 50% 26%,#173a25 0%,#07170e 58%,#020805 100%);}
+#homeMenu:before{content:"♠  ♥  ♦  ♣";top:100px;left:-20px;font-size:90px;letter-spacing:16px;color:#e8c16b;opacity:.035;transform:rotate(-10deg)}
+#homeMenu>div:first-child{font-size:11px!important;color:#c5a45f!important;background:#c59b4514;border:1px solid #c59b4533;border-radius:30px;padding:6px 12px;display:inline-block;margin:0 auto 12px!important}
+#homeMenu>div:first-child:after{content:"یک میز، چهار بازیکن، یک رقابت";display:block;font-size:10px;color:#c9b98d;margin-top:5px}
+#homeMenu button{width:100%;min-height:48px;margin:6px 0;border-radius:13px;border:1px solid #d7aa4c55;background:linear-gradient(135deg,#dcae4d,#956016);color:#1a1205;font-size:15px;box-shadow:0 4px 0 #70470d,0 9px 18px #0008;}
+#homeMenu button:nth-of-type(2){background:linear-gradient(145deg,#0d4827,#062414);border:1px solid #9c773c;color:#f0d99c;box-shadow:inset 0 1px #ffffff12,0 5px 14px #0008}
+#homeMenu button.s{width:calc(50% - 10px);min-height:62px;margin:5px 3px;background:linear-gradient(145deg,#101e15,#050b07);border:1px solid #87652d88;color:#e5d5ae;box-shadow:inset 0 1px #ffffff0a,0 5px 12px #0008;font-size:13px}
+button{font-family:inherit;border:1px solid #e2b95788;border-radius:12px;padding:10px 16px;background:linear-gradient(135deg,#f0cc72,#b77a20);color:#211605;font-weight:800;box-shadow:0 4px 0 #70470d,0 8px 17px #0008;transition:transform .14s,filter .14s}
+button:active{transform:translateY(2px);filter:brightness(1.08);box-shadow:0 2px 0 #70470d,0 4px 10px #0007}
+button.s{background:linear-gradient(145deg,#13251a,#07110b);color:#e8d7ad;border:1px solid #8f713b88;box-shadow:inset 0 1px #ffffff0a,0 5px 12px #0007}
+.top{margin:2px 0 10px}#score{gap:5px}.sc{background:linear-gradient(160deg,#101f15,#050c08);border:1px solid #b18b4b55;border-radius:12px;padding:6px 2px;box-shadow:0 5px 12px #0008}.sc b{color:#e8bd61}.sc.on{border-color:#e9bd5c;box-shadow:0 0 0 1px #e9bd5c33,0 0 15px #d9a34244}
+.felt{padding:12px;border-radius:28px;background:radial-gradient(ellipse at center,#0d6034 0%,#084326 54%,#031b10 100%);border:5px solid #5d3b18;box-shadow:inset 0 0 55px #000d,0 0 0 1px #d1a24c,0 16px 35px #000b;position:relative;overflow:hidden}.felt:after{inset:8px;border:1px solid #e9d6a018;border-radius:20px}
+.bi{background:linear-gradient(160deg,#0c2115eF,#030b07f2);border:1px solid #b18b4b66;border-radius:14px;box-shadow:0 5px 14px #0009}.bi.on{border-color:#e8bc5d;box-shadow:0 0 0 1px #e8bc5d55,0 0 18px #d5a04466}
+.av{border-color:#d7b66d;box-shadow:0 2px 8px #000b}.bi b{color:#f0dfb7}
+#trick{background:radial-gradient(circle,#ffffff08 0 58%,transparent 60%)}
+.cd{border-radius:7px;background:linear-gradient(145deg,#fffdf5,#e9e2d2);color:#181611;box-shadow:0 4px 11px #000b,inset 0 0 0 1px #c6bda9}.cd.r{color:#b62828}.cd.win{outline:2px solid #e9bd5c;box-shadow:0 0 18px #d9a342,0 5px 12px #000b}
+#hand{background:linear-gradient(180deg,#02090688,#07140d99);border:1px solid #b18b4b44;border-radius:16px;padding:9px 3px 5px}
+#msg{background:#050e09;border:1px solid #b18b4b66;color:#e9c978;box-shadow:0 5px 14px #0008}
+.room-head{border-color:#a47c3b66;color:#e5bf70}.room-row{background:linear-gradient(145deg,#102319,#050d08);border:1px solid #9c783c66;border-radius:12px;box-shadow:0 5px 14px #0007}.room-count,.muted{color:#b8b09b}.seat{background:linear-gradient(145deg,#102319,#050d08);border:1px solid #8e703b55;border-radius:12px}.seat.empty{border-style:dashed}
+input{background:#030a06;border:1px solid #9c783c88;color:#f5e9c9;border-radius:10px}input::placeholder{color:#a99b7b}input:focus{outline:1px solid #e8bd5d;border-color:#e8bd5d}
+#endActions,.chat{background:linear-gradient(145deg,#0c1b12,#030a06);border:1px solid #92713d66;border-radius:15px;box-shadow:0 8px 20px #0007}.received-cards{display:flex;justify-content:center;gap:8px;margin:14px auto;flex-wrap:wrap}.received-cards .cd{pointer-events:none;transform:scale(1.08)} .chat-msg{background:#132319;border:1px solid #ffffff0c;border-radius:11px}.chat-msg b{color:#e8bd61}
+#profileStats .pc,.pc{background:linear-gradient(145deg,#12251a,#050d08);border:1px solid #94733c55;border-radius:12px}.pc b{color:#e8bd61}
+table{background:#050d08;border:1px solid #94733c55;border-radius:12px;overflow:hidden}th{background:#8f672522;color:#edc875}th,td{border-color:#b08b4b33;color:#e9dfc8}
+.md{background:#000e}.md>div{background:linear-gradient(155deg,#102b1b,#030b06);border:1px solid #d2a64e;border-radius:18px;box-shadow:0 20px 60px #000e}
+#toast{background:#07140c;border:1px solid #d2a64e;color:#f4dfae;box-shadow:0 8px 24px #000a}
+#realPage iframe{border:1px solid #a9813d!important;box-shadow:0 10px 30px #0009}
+@media(max-width:390px){#homeMenu{padding:18px 13px}.panel{padding:14px}.felt{border-width:4px}}
+
+
+/* ===== BIDEL LANDSCAPE ART-DIRECTED TABLE ===== */
+@media (orientation:landscape) and (min-width:650px) {
+  html,body{width:100%;height:100%;min-height:100%;overflow:hidden}
+  body{padding:0!important;background:#130b08 url('/assets/bidel-table.png') center center/cover no-repeat fixed!important}
+  body:before{display:none}
+  .wrap{width:100vw;max-width:none;height:100dvh;min-height:0;margin:0;padding:7px 12px 8px;display:flex;flex-direction:column;gap:4px}
+  header{display:none!important}
+  #game{flex:1;min-height:0;display:grid;grid-template-columns:minmax(0,1fr) 205px;grid-template-rows:40px minmax(0,1fr) auto;column-gap:12px;row-gap:5px;position:relative}
+  #game.hide{display:none!important}
+  #game>.top{grid-column:1/3;grid-row:1;margin:0;min-height:0}
+  #score{display:flex;justify-content:center;gap:8px}
+  .sc{min-width:112px;max-width:170px;padding:3px 12px;background:linear-gradient(145deg,#24150feF,#090605eF);border:1px solid #d5aa57;border-radius:12px;display:flex;align-items:center;justify-content:space-between;gap:10px;font-size:12px;box-shadow:0 3px 12px #0009}
+  .sc b{font-size:19px;color:#f6d47f}.sc i{font-size:11px}
+  #game>.felt{grid-column:1;grid-row:2;min-height:0;height:100%;padding:0;border:0;border-radius:0;background:transparent;box-shadow:none;overflow:visible;display:flex;align-items:center;justify-content:center}
+  #game>.felt:after{display:none}
+  #tbl{width:100%;height:100%;max-width:1100px;grid-template-columns:112px minmax(0,1fr) 112px;grid-template-rows:82px minmax(0,1fr);gap:5px;align-items:center}
+  #b2{grid-column:1/4;grid-row:1;justify-self:center;min-width:210px;max-width:42%;padding:4px 14px;display:flex;align-items:center;justify-content:center;gap:9px}
+  #b1{grid-column:1;grid-row:2;align-self:center}
+  #b3{grid-column:3;grid-row:2;align-self:center}
+  .bi{background:linear-gradient(145deg,#24150feF,#090605eF);border:1px solid #d7ad60;border-radius:16px;padding:7px 5px;box-shadow:0 4px 14px #000a}
+  .bi b{display:block;color:#f5e5c4;font-size:13px}
+  .av{width:48px;height:48px;border:3px solid #e8c66d;box-shadow:0 0 0 2px #3a2410,0 4px 12px #000b;font-size:17px}
+  #b2 .av{width:40px;height:40px;margin:0}
+  .fan{justify-content:center;margin-top:5px}.fan i{width:17px;height:24px;border:1px solid #d8b15e;background:repeating-linear-gradient(45deg,#173b91 0 4px,#0b205f 4px 8px);border-radius:4px;margin-left:-9px}
+  #trick{grid-column:2;grid-row:2;align-self:center;justify-self:center;width:min(100%,620px);height:100%;max-height:360px;min-height:250px;grid-template-rows:repeat(3,1fr);background:radial-gradient(ellipse,#0002 0 45%,transparent 72%)}
+  .cd{width:76px;height:110px;border-radius:9px;background:linear-gradient(145deg,#fffef9,#eee5d3);border:1px solid #d4bd8b;box-shadow:0 7px 17px #000b,inset 0 0 0 2px #fff,inset 0 0 0 4px #d8c28e}
+  .ci{top:7px;left:8px;font-size:22px;line-height:.95;text-shadow:0 1px #fff}
+  .cc{font-size:47px;padding:18px 0 0 5px}
+  .cc.f{font-size:34px}.cc.f u{font-size:23px}
+  .cd.sm{width:94px;height:136px;border-radius:10px}
+  .sm .ci{font-size:24px;top:7px;left:9px}
+  .sm .cc{font-size:54px;padding:20px 0 0 5px}
+  .sm .cc.f{font-size:38px}.sm .cc.f u{font-size:24px}
+  #hand{grid-column:1;grid-row:3;min-height:135px;max-height:155px;margin:0;padding:7px 15px 3px;display:flex!important;flex-wrap:nowrap;align-items:flex-end;justify-content:center;overflow:visible;background:linear-gradient(180deg,#100905d9,#050302f2);border:1px solid #c99c4b;border-radius:18px 18px 8px 8px;box-shadow:0 -4px 22px #0008}
+  #hand .cd{width:76px;height:110px;margin-left:-22px;transform-origin:50% 100%;box-shadow:0 5px 13px #000b,inset 0 0 0 2px #fff,inset 0 0 0 4px #d8c28e}
+  #hand .cd:first-child{margin-left:0}
+  #hand .cd:nth-child(odd){transform:rotate(-3deg) translateY(3px)}
+  #hand .cd:nth-child(even){transform:rotate(3deg)}
+  #hand .cd.ok{transform:translateY(-13px);z-index:2}
+  #hand .cd.sel{transform:translateY(-18px);z-index:3}
+  #game>#msg{grid-column:2;grid-row:2;align-self:end;justify-self:center;margin:0 0 8px;z-index:5;min-height:0;padding:7px 12px;background:#120a08eF;border:1px solid #d2a452;color:#f4d98e}
+  #game>#chat{grid-column:2;grid-row:3;max-height:155px;min-height:0;margin:0;padding:6px 8px;background:#100906eF;border:1px solid #c89b4c;overflow:auto}
+  #chat .chat-log{max-height:50px}#chat .chat-quick{display:none}
+  #game>#endActions{grid-column:2;grid-row:3;align-self:end;justify-self:end;z-index:6;max-width:100%;padding:4px!important;margin:0!important;background:#100906eF}
+  #game>#pbtn{position:absolute;right:218px;bottom:160px;z-index:9}
+  #game>#receivedReveal{position:absolute;inset:20% 25%;z-index:10;max-height:60%;overflow:auto}
+  #game>button.sm2{position:absolute;right:8px;top:4px;z-index:8;opacity:.8}
+}
+@media (orientation:landscape) and (max-width:649px) {
+  body{padding:0!important;background:#130b08 url('/assets/bidel-table.png') center/cover no-repeat fixed!important}
+  .wrap{max-width:none;width:100vw;padding:4px 6px}
+  #game{display:grid;grid-template-columns:minmax(0,1fr) 145px;grid-template-rows:32px minmax(0,1fr) auto;gap:4px}
+  #game.hide{display:none!important}
+  #game>.top{grid-column:1/3;grid-row:1;margin:0}
+  #score{display:flex;gap:3px}.sc{flex:1;padding:2px;font-size:10px}.sc b{font-size:14px}
+  #game>.felt{grid-column:1;grid-row:2;background:transparent;border:0;box-shadow:none;padding:0;min-height:0}
+  #tbl{height:100%;grid-template-columns:64px 1fr 64px;grid-template-rows:55px 1fr}
+  #b2{grid-column:1/4;grid-row:1}.bi{padding:4px 2px}.av{width:34px;height:34px}
+  #trick{grid-column:2;grid-row:2;min-height:190px;grid-template-rows:repeat(3,1fr)}
+  .cd{width:58px;height:84px}.cd.sm{width:68px;height:98px}
+  .ci{font-size:17px}.cc{font-size:36px}.sm .ci{font-size:18px}.sm .cc{font-size:40px}
+  #hand{grid-column:1;grid-row:3;min-height:105px;max-height:120px;display:flex!important;flex-wrap:nowrap;align-items:flex-end;overflow:visible;padding:4px 7px 2px;margin:0}
+  #hand .cd{width:55px;height:80px;margin-left:-24px}.cd .ci{font-size:16px}.cd .cc{font-size:34px}
+  #game>#msg{grid-column:2;grid-row:2;align-self:end;z-index:5;margin:0 0 5px;font-size:11px;padding:4px}
+  #game>#chat{grid-column:2;grid-row:3;max-height:120px;overflow:auto;margin:0;padding:4px}
+  #chat .chat-log{max-height:35px}#chat .chat-quick{display:none}
+  #game>#endActions{grid-column:2;grid-row:3;align-self:end;justify-self:end;z-index:6;margin:0!important;padding:3px!important}
+  #game>#pbtn{position:absolute;right:150px;bottom:125px;z-index:9}
+}
+@media (orientation:portrait) {
+  body.game-active:before{display:block;content:"برای تجربه بهتر، گوشی را افقی کنید";position:fixed;inset:0;z-index:9999;background:rgba(12,5,3,.97);color:#f4d58c;display:flex;align-items:center;justify-content:center;text-align:center;font-size:22px;padding:30px}
+  body.game-active #game{visibility:hidden}
+}
+
 </style>
 </head>
 <body>
 <div class="wrap">
   <header><span class="ss">♠</span><h1>بیدل آنلاین</h1><span class="ss r">♥</span></header>
   <div id="homeMenu" class="panel">
+    <div class="home-badge">● سرور آنلاین • بازی سریع و سبک</div>
     <div style="font-size:17px;color:var(--gold);font-weight:bold;margin-bottom:14px">به بیدل خوش آمدی ♥</div>
     <button onclick="showPage('online')">🎴 بازی آنلاین</button>
-    <button onclick="showPage('online');$('rm').value='';$('rm').focus()">🤖 ساخت اتاق و شروع با ربات‌ها</button>
     <button onclick="showPage('real')">📝 امتیازشماری با پاسور واقعی</button>
-    <button class="s" onclick="showPage('stats');loadGlobalStats()">🏆 آمار و امتیازات کلی</button>
+    <button class="s" onclick="showPage('stats');loadGlobalStats()">🏆 آمار و امتیازات کلی</button><button class="s" onclick="showPage('profile');loadProfile()">👤 پروفایل من</button><button class="s" onclick="showPage('leader');loadLeaderboard()">🏅 رتبه‌بندی</button>
   </div>
   <div id="onlinePage" class="hide">
   <button class="s sm2" onclick="showPage('home')">⬅️ صفحه اصلی</button>
@@ -90,12 +239,13 @@ input:focus{outline:2px solid var(--gold)}
     <div style="font-size:12px;opacity:.7;margin-top:8px">برای ساخت اتاق، یک کد دلخواه وارد کن؛ یا از فهرست زیر وارد اتاق‌های باز شو.</div>
     <div class="room-head"><b>🏠 اتاق‌های باز</b><button class="s sm2" onclick="loadRooms()">🔄 تازه‌سازی</button></div>
     <div id="roomList" class="room-list"><div class="room-empty">در حال دریافت فهرست اتاق‌ها…</div></div>
+    <div id="lobbyChat" class="chat"></div>
   </div>
   <div id="lobby" class="panel hide">
     <div style="color:var(--gold);font-weight:bold;margin-bottom:8px">🏠 اتاق: <span id="lr" dir="ltr"></span></div>
     <div id="seats"></div>
     <div style="font-size:12px;opacity:.75;margin:8px 0">برای شروع با دوستان، هر چهار صندلی را پر کنید؛ یا شروع فوری با ربات‌ها را بزنید.</div>
-    <button class="s" onclick="invite()">📨 لینک دعوت</button>
+    <button class="s" onclick="invite()">📨 لینک دعوت</button><button class="s" onclick="leaveRoom('online')">⬅️ بازگشت به فهرست اتاق‌ها</button>
     <button id="sbtn" onclick="act('start')">▶️ شروع با ۴ بازیکن</button><button id="botStart" onclick="act('startBots')">🤖 شروع فوری با ربات‌ها</button>
     <div id="wait" style="font-size:13px;opacity:.8"></div>
   </div>
@@ -104,13 +254,15 @@ input:focus{outline:2px solid var(--gold)}
     <div class="felt"><div id="tbl"><div class="bi" id="b2"></div><div class="bi" id="b1"></div><div id="trick"></div><div class="bi" id="b3"></div></div></div>
     <div id="msg"></div>
     <div style="text-align:center"><button id="pbtn" onclick="doPass()" style="display:none">✅ رد کردن ورق‌ها</button></div>
-    <div id="hand" dir="ltr"></div>
-    <div id="endActions" class="panel" style="margin-top:12px;padding:10px"></div>
-    <button class="s sm2" onclick="showPage('home')">🏠 صفحه اصلی</button>
+    <div id="receivedReveal" class="panel hide" style="margin:12px 0;text-align:center"></div>
+    <div id="hand" dir="ltr"></div><div id="chat" class="chat"></div><div id="endActions" class="panel" style="margin-top:12px;padding:10px"></div>
+    <button class="s sm2" onclick="leaveRoom('home')">🏠 صفحه اصلی</button>
   </div>
   </div>
   <div id="realPage" class="hide"><button class="s sm2" onclick="showPage('home')">⬅️ صفحه اصلی</button><iframe src="/scorekeeper.html" title="امتیازشماری پاسور واقعی" style="width:100%;height:calc(100vh - 80px);border:0;border-radius:14px;background:#0d2818"></iframe></div>
-  <div id="statsPage" class="panel hide"><button class="s sm2" onclick="showPage('home')">⬅️ صفحه اصلی</button><h3 style="color:var(--gold)">🏆 آمار و امتیازات کلی</h3><div id="globalStats">در حال دریافت آمار…</div><button onclick="loadGlobalStats()">🔄 تازه‌سازی</button></div>
+  <div id="profilePage" class="panel hide"><button class="s sm2" onclick="showPage('home')">⬅️ صفحه اصلی</button><h3 style="color:var(--gold)">👤 پروفایل من</h3><input id="profileName" maxlength=20 placeholder="نام مستعار"><div class="profile"><button class="avatarPick sel" data-av="gold" style="background:#ffd700" onclick="pickAvatar('gold')">♥</button><button class="avatarPick" data-av="blue" style="background:#4fc3f7" onclick="pickAvatar('blue')">♠</button><button class="avatarPick" data-av="pink" style="background:#f48fb1" onclick="pickAvatar('pink')">♦</button><button class="avatarPick" data-av="purple" style="background:#ce93d8" onclick="pickAvatar('purple')">♣</button><button class="avatarPick" data-av="green" style="background:#81c784" onclick="pickAvatar('green')">★</button></div><button onclick="saveProfile()">💾 ذخیره پروفایل</button><div id="profileStats"></div><div class="muted">شناسه پایدار این دستگاه در سرور نگهداری می‌شود؛ شماره تلفن یا ایمیل لازم نیست.</div></div>
+<div id="leaderPage" class="panel hide"><button class="s sm2" onclick="showPage('home')">⬅️ صفحه اصلی</button><h3 style="color:var(--gold)">🏅 رتبه‌بندی بیدل</h3><div id="leaderboard">در حال دریافت…</div></div>
+<div id="statsPage" class="panel hide"><button class="s sm2" onclick="showPage('home')">⬅️ صفحه اصلی</button><h3 style="color:var(--gold)">🏆 آمار و امتیازات کلی</h3><div id="globalStats">در حال دریافت آمار…</div><button onclick="loadGlobalStats()">🔄 تازه‌سازی</button></div>
 </div>
 <div class="md" id="md"><div id="mc"></div></div>
 <div id="toast"></div>
@@ -124,11 +276,19 @@ const BASE=(qp.get('server')||(http?location.origin:'')).replace(/\/$/,'');
 const ls={get(k){try{return localStorage.getItem(k)}catch(e){return null}},set(k,v){try{localStorage.setItem(k,v)}catch(e){}}};
 function rid(){const a=new Uint8Array(12);crypto.getRandomValues(a);return Array.from(a,x=>x.toString(16).padStart(2,'0')).join('')}
 let pid=ls.get('hearts_pid');if(!pid){pid=rid();ls.set('hearts_pid',pid)}
-let V=null,sel=[],es=null,room='',reconnectTimer=null,reconnectAttempts=0;
-function showPage(p){$('md').style.display='none';['homeMenu','onlinePage','realPage','statsPage'].forEach((id,i)=>$(id).classList.toggle('hide',!(['home','online','real','stats'][i]===p)));if(p==='online'){loadRooms();$('join').classList.remove('hide');$('lobby').classList.add('hide');$('game').classList.add('hide');if(V)render()}}
+let profileToken=ls.get('hearts_profile_token')||'',profileAvatar=ls.get('hearts_avatar')||'gold';
+async function ensureProfile(){const name=ls.get('hearts_name')||$('nm').value.trim()||'بازیکن';try{const r=await postProfile(name,profileAvatar);if(r&&r.token){profileToken=r.token;ls.set('hearts_profile_token',profileToken);ls.set('hearts_avatar',profileAvatar);return true}if(r&&r.error)toast(r.error);return false}catch(e){return false}}
+async function postProfile(name,avatar){const r=await fetch(BASE+'/api/profile',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({pid,name,avatar,token:profileToken})});return r.json()}
+function pickAvatar(a){profileAvatar=a;document.querySelectorAll('.avatarPick').forEach(x=>x.classList.toggle('sel',x.dataset.av===a))}
+async function loadProfile(){const n=ls.get('hearts_name')||'';$('profileName').value=n;pickAvatar(ls.get('hearts_avatar')||'gold');try{const r=await fetch(BASE+'/api/profile?pid='+encodeURIComponent(pid),{cache:'no-store',headers:{Authorization:'Bearer '+profileToken}}),d=await r.json();if(d.profile){$('profileName').value=d.profile.name;profileAvatar=d.profile.avatar;profileToken=ls.get('hearts_profile_token')||'';const p=d.profile;$('profileStats').innerHTML='<div class="pc"><b>بازی</b><span>'+p.games+'</span></div><div class="pc"><b>برد</b><span>'+p.wins+' ('+(p.games?(p.wins*100/p.games).toFixed(1):0)+'%)</span></div><div class="pc"><b>باخت</b><span>'+p.losses+'</span></div>'}}catch(e){$('profileStats').innerHTML='<div class="muted">آمار پروفایل فعلاً در دسترس نیست.</div>'}}
+async function saveProfile(){const n=$('profileName').value.trim().slice(0,20);if(!n){toast('نام مستعار را وارد کن');return}try{const r=await postProfile(n,profileAvatar);if(r.error){toast(r.error);return}ls.set('hearts_name',n);ls.set('hearts_avatar',profileAvatar);profileToken=r.token;ls.set('hearts_profile_token',profileToken);toast('پروفایل ذخیره شد ✅');loadProfile()}catch(e){toast('ذخیره پروفایل ممکن نشد')}}
+async function loadLeaderboard(){const el=$('leaderboard');if(!el)return;el.textContent='در حال دریافت…';try{const r=await fetch(BASE+'/api/leaderboard',{cache:'no-store'}),d=await r.json();el.innerHTML=d.players.length?'<table><tr><th>رتبه</th><th>بازیکن</th><th>بازی</th><th>برد</th><th>برد٪</th></tr>'+d.players.map((p,i)=>'<tr><td>'+ (i+1)+'</td><td>'+E(p.name)+'</td><td>'+p.games+'</td><td>'+p.wins+'</td><td>'+ (p.games?(p.wins*100/p.games).toFixed(1):0)+'%</td></tr>').join('')+'</table><div class="muted">فقط بازی‌های کامل انسانی؛ بازی رباتی، توافقی و ناقص ثبت نمی‌شوند.</div>':'هنوز رتبه‌بندی‌ای ثبت نشده است.'}catch(e){el.textContent='رتبه‌بندی در دسترس نیست'}}
+let V=null,sel=[],es=null,room='',reconnectTimer=null,reconnectAttempts=0,lobbyChatTimer=null;
+function showPage(p){$('md').style.display='none';['homeMenu','onlinePage','realPage','statsPage','profilePage','leaderPage'].forEach((id,i)=>$(id).classList.toggle('hide',!(['home','online','real','stats','profile','leader'][i]===p)));if(p==='online'){loadRooms();loadGlobalLobbyChat();if(lobbyChatTimer)clearInterval(lobbyChatTimer);lobbyChatTimer=setInterval(()=>{if(!document.hidden&&!$('onlinePage').classList.contains('hide'))loadGlobalLobbyChat()},5000);$('join').classList.remove('hide');$('lobby').classList.add('hide');$('game').classList.add('hide');if(V)render()}if(p==='profile')loadProfile();if(p==='leader')loadLeaderboard()}
+async function leaveRoom(destination='online'){const oldRoom=room;try{if(oldRoom&&V)await post('/api/act',{room:oldRoom,type:'leave'})}catch(e){}if(es){es.onopen=es.onmessage=es.onerror=null;es.close();es=null}if(reconnectTimer){clearTimeout(reconnectTimer);reconnectTimer=null}V=null;document.body.classList.remove('game-active');sel=[];room='';$('md').style.display='none';$('lobby').classList.add('hide');$('game').classList.add('hide');$('join').classList.remove('hide');showPage(destination);if(destination==='online')loadRooms()}
 function toast(m){const t=$('toast');t.textContent=m;t.style.display='block';clearTimeout(toast.h);toast.h=setTimeout(()=>t.style.display='none',2600)}
 async function post(p,b){
-  b.pid=pid;const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),10000);
+  b.pid=pid;b.token=profileToken;const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),10000);
   try{const r=await fetch(BASE+p,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(b),signal:controller.signal});return await r.json()}
   finally{clearTimeout(timer)}
 }
@@ -146,10 +306,11 @@ async function loadRooms(){
 function enterListedRoom(code){$('rm').value=code;join()}
 async function join(){const n=$('nm').value.trim().slice(0,14),r=$('rm').value.trim();
   if(!n){toast('اسمت را بنویس');return}if(!/^[\w-]{3,20}$/.test(r)){toast('کد اتاق: ۳ تا ۲۰ حرف یا عدد انگلیسی');return}
-  try{const x=await post('/api/join',{room:r,name:n});if(x.error){toast(x.error);return}ls.set('hearts_name',n);ls.set('hearts_room',r);room=r;connect()}
+  try{ls.set('hearts_name',n);if(!await ensureProfile()){toast('احراز هویت انجام نشد؛ پروفایل را بررسی کن');return}const x=await post('/api/join',{room:r,name:n});if(x.error){toast(x.error);return}ls.set('hearts_room',r);room=r;connect()}
   catch(e){toast('سرور در دسترس نیست')}}
 function scheduleRejoin(){
   if(reconnectTimer)return;
+  if(reconnectAttempts>=5){toast('اتصال دوباره برقرار نشد؛ برای ورود مجدد دکمه ورود را بزن');return;}
   const delay=Math.min(1800*Math.pow(1.7,reconnectAttempts),15000);
   reconnectTimer=setTimeout(async()=>{
     reconnectTimer=null;
@@ -165,9 +326,13 @@ function scheduleRejoin(){
     }
   },delay);
 }
-function connect(){
+async function connect(){
   if(es){es.onopen=es.onmessage=es.onerror=null;es.close()}
-  es=new EventSource(BASE+'/api/stream?room='+encodeURIComponent(room)+'&pid='+encodeURIComponent(pid));
+  try{
+    const ticket=await post('/api/stream-ticket',{room});
+    if(!ticket||ticket.error||!ticket.ticket){toast(ticket?.error||'اتصال امن برقرار نشد');return}
+    es=new EventSource(BASE+'/api/stream?ticket='+encodeURIComponent(ticket.ticket));
+  }catch(e){toast('دریافت مجوز اتصال ممکن نشد');return}
   es.onopen=()=>{reconnectAttempts=0;if(reconnectTimer){clearTimeout(reconnectTimer);reconnectTimer=null}};
   es.onmessage=e=>{try{V=JSON.parse(e.data);if(V.phase!=='pass')sel=[];render()}catch(err){toast('داده دریافتی نامعتبر است')}};
   es.onerror=()=>{
@@ -189,22 +354,33 @@ function render(){if(!V)return;$('join').classList.add('hide');const lob=V.phase
 function lobby(){$('lr').textContent=V.room;
   $('seats').innerHTML=V.names.map((n,i)=>n?'<div class="seat"><div class="av" style="background:'+AVC[i]+'">'+ch(n)+'</div><b>'+E(n)+'</b>'+(i===V.me?' <small>(تو)</small>':'')+(i===V.host?' 👑':'')+(!V.on[i]?' <small>⚠️ آفلاین</small>':'')+'</div>':'<div class="seat empty"><div class="av" style="background:#555">?</div>صندلی خالی (ربات)</div>').join('');
   const h=V.host===V.me;$('sbtn').style.display=h?'inline-block':'none';$('botStart').style.display=h?'inline-block':'none';$('wait').textContent=h?'می‌توانی منتظر بازیکنان بمانی یا همین حالا با ربات‌ها شروع کنی.':'منتظر شروع بازی توسط میزبان…'}
-function game(){const me=V.me,N=V.names,rel=k=>(me+k)%4,pl=V.phase==='play',L=new Set(V.legal);
+function game(){document.body.classList.add('game-active');const me=V.me,N=V.names,rel=k=>(me+k)%4,pl=V.phase==='play',L=new Set(V.legal);
   $('score').innerHTML=[0,1,2,3].map(k=>{const p=rel(k);return '<div class="sc'+(V.turn===p&&pl?' on':'')+'">'+(k?E(N[p]):'تو')+'<b>'+V.tot[p]+'</b><i>'+(V.pts[p]?'♥ '+V.pts[p]:'&nbsp;')+'</i></div>'}).join('');
   [1,2,3].forEach(k=>{const p=rel(k),el=$('b'+k);el.className='bi'+(V.turn===p&&pl?' on':'');
     el.innerHTML='<div class="av" style="background:'+AVC[k]+'">'+ch(N[p])+'</div><b>'+E(N[p])+(V.bot[p]?' 🤖':!V.on[p]?' ⚠️':'')+'</b><div class="fan">'+'<i></i>'.repeat(Math.min(V.counts[p],5))+'<em>'+V.counts[p]+'</em></div>'+
       (V.host===me&&!V.bot[p]&&!V.on[p]&&V.phase!=='over'?'<button class="s sm2" onclick="act(\'bot\',{seat:'+p+'})">🤖 جایگزین</button>':'')});
   const pos={0:'3/2',1:'2/1',2:'1/2',3:'2/3'};
   $('trick').innerHTML=V.trick.map((t,i)=>{const k=(t.p-me+4)%4;return '<div style="grid-area:'+pos[k]+'">'+card(t.c,'sm p'+k+(i===V.trick.length-1?' new':'')+(t.p===V.tw?' win':''))+'</div>'}).join('');
-  const pass=V.phase==='pass',mine=pass&&!V.passed[me];
+  const pass=V.phase==='pass',reveal=V.phase==='reveal',mine=pass&&!V.passed[me];
+  $('hand').style.display=reveal?'none':'flex';
   $('hand').innerHTML=V.hand.map(c=>card(c,pass?(sel.includes(c)?'sel':''):(pl&&V.turn===me?(L.has(c)?'ok':'dim'):''))).join('');
   $('pbtn').style.display=mine?'inline-block':'none';$('pbtn').disabled=sel.length!==3;
+  const rr=$('receivedReveal');rr.classList.toggle('hide',!reveal);
+  if(reveal){rr.innerHTML='<b style="color:var(--gold)">🎴 سه کارتی که دریافت کردی</b><div class="received-cards" dir="ltr">'+(V.received||[]).map(c=>card(c,'sm')).join('')+'</div>'+(V.passSeen&&V.passSeen[me]?'<div class="muted">تأیید شد؛ منتظر بقیه بازیکنان…</div>':'<button onclick="act(\'passSeen\')">✅ کارت‌ها را دیدم؛ شروع بازی</button>');}
   let m='';
   if(pass)m=mine?'۳ ورق انتخاب کن و به '+N[(me+OFF[V.dir])%4]+' بده ('+sel.length+'/3)':'منتظر بقیه…';
-  else if(pl)m=V.turn===me?(V.trick.length?'نوبت توست':'تو شروع کن'+(V.first?' (دوی گل)':'')):V.turn>=0?N[V.turn]+' بازی می‌کند…':'';
-  $('msg').textContent=m;drawEndActions();overlay()}
+  else if(reveal)m=V.passSeen&&V.passSeen[me]?'کارت‌های دریافتی را دیدی؛ منتظر تأیید بقیه…':'کارت‌های دریافتی را بررسی کن و تأیید بزن.';
+  else if(pl)m=V.turn===me?(V.trick.length?'نوبت توست':'تو شروع کن'+(V.first?' (دوی گل)':'')+' · اگر ۴۵ ثانیه بازی نکنی، کارت مجاز خودکار انتخاب می‌شود'):V.turn>=0?N[V.turn]+' بازی می‌کند…':'';
+  $('msg').textContent=m;drawEndActions();drawChat();overlay()}
+function renderChatBox(elId,messages,title,inputId,sendFn){const el=$(elId);if(!el)return;const prior=$(inputId),priorValue=prior?prior.value:'',hadFocus=prior&&document.activeElement===prior;const rows=(messages||[]).map(m=>'<div class="chat-msg"><b>'+E(m.name)+'</b> <span class="muted">'+new Date(m.at).toLocaleTimeString('fa-IR',{hour:'2-digit',minute:'2-digit'})+'</span><br>'+E(m.text)+'</div>').join('');el.innerHTML='<div style="color:var(--gold);font-weight:bold;font-size:13px">💬 '+title+'</div><div class="chat-log">'+(rows||'<div class="muted">هنوز پیامی نیست.</div>')+'</div><div class="chat-quick"><button class="s" onclick="'+sendFn+'(\'آفرین 👏\')">آفرین</button><button class="s" onclick="'+sendFn+'(\'موفق باشی 🌷\')">موفق باشی</button></div><div class="chat-form"><input id="'+inputId+'" maxlength=240 placeholder="پیامت را بنویس…"><button onclick="'+sendFn+'()">ارسال</button></div>';const input=$(inputId);if(input){input.value=priorValue;input.onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();if(sendFn==='sendChat')sendChat();else if(sendFn==='sendGlobalLobbyChat')sendGlobalLobbyChat()}};if(hadFocus)input.focus()}}
+function drawChat(){if(!V)return;renderChatBox('chat',V.chat,'چت اتاق','chatInput','sendChat')}
+function drawLobbyChat(){loadGlobalLobbyChat()}
+async function loadGlobalLobbyChat(){const el=$('lobbyChat');if(!el)return;try{const r=await fetch(BASE+'/api/lobby-chat',{cache:'no-store'}),d=await r.json();renderChatBox('lobbyChat',d.messages||[],'گفتگوی عمومی لابی','globalLobbyChatInput','sendGlobalLobbyChat')}catch(e){el.innerHTML='<div class="muted">چت لابی فعلاً در دسترس نیست.</div>'}}
+function sendChat(text){const v=text||$('chatInput')?.value?.trim();if(!v)return;act('chat',{text:v});if($('chatInput'))$('chatInput').value=''}
+async function sendGlobalLobbyChat(text){const input=$('globalLobbyChatInput'),v=(text||input?.value||'').trim();if(!v)return;try{const r=await fetch(BASE+'/api/lobby-chat',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({pid,token:profileToken,text:v})}),d=await r.json();if(d.error){toast(d.error);return}if(input)input.value='';renderChatBox('lobbyChat',d.messages||[],'گفتگوی عمومی لابی','globalLobbyChatInput','sendGlobalLobbyChat')}catch(e){toast('ارسال پیام ممکن نشد')}}
+function requestAgreement(){if(!confirm('آیا مطمئنی می‌خواهی درخواست پایان توافقی بازی را ارسال کنی؟\nاین پایان در برد و باخت ثبت نمی‌شود.'))return;act('requestEnd')}
 function drawEndActions(){const el=$('endActions');if(!el||!V)return;let h='';if(V.phase==='agreed')h='<b style="color:var(--gold)">🤝 بازی با توافق همه پایان یافت؛ این نتیجه برد یا باخت محسوب نمی‌شود.</b>';else if(V.phase==='over')h='<span style="opacity:.8">بازی به پایان رسیده است.</span>';else if(V.phase==='lobby')h='';else if(!V.endReq)h='<button class="s" onclick="act(\'requestEnd\')">🤝 درخواست پایان توافقی بازی</button>';else if(V.endReq.by===V.me)h='<div>درخواست پایان بازی ارسال شد؛ منتظر رأی سه بازیکن دیگر…</div><button class="s sm2" onclick="act(\'cancelEnd\')">لغو درخواست</button>';else if(V.endReq.votes[V.me]===null)h='<div>یکی از بازیکنان درخواست پایان بازی داده است. موافقی؟</div><button onclick="act(\'voteEnd\',{approve:true})">✅ موافقم</button><button class="s" onclick="act(\'voteEnd\',{approve:false})">❌ مخالفم</button>';else h='<div>درخواست پایان در حال بررسی است؛ منتظر رأی بقیه…</div>';el.innerHTML=h}
-function overlay(){const sm=V.sum,show=(V.phase==='sum'||V.phase==='over')&&sm;if(V.phase==='agreed'){$('mc').innerHTML='<b style="color:var(--gold);font-size:18px">🤝 بازی با توافق همه پایان یافت</b><p>این پایان توافقی است؛ برنده، بازنده و امتیاز برد/باختی ثبت نمی‌شود.</p><button onclick="showPage(\'home\')">🏠 صفحه اصلی</button>';$('md').style.display='flex';return}
+function overlay(){const sm=V.sum,show=(V.phase==='sum'||V.phase==='over')&&sm;if(V.phase==='agreed'){$('mc').innerHTML='<b style="color:var(--gold);font-size:18px">🤝 بازی با توافق همه پایان یافت</b><p>این پایان توافقی است؛ برنده، بازنده و امتیاز برد/باختی ثبت نمی‌شود.</p><button onclick="leaveRoom(\'online\')">⬅️ بازگشت به اتاق‌ها</button><button class="s" onclick="leaveRoom(\'home\')">🏠 صفحه اصلی</button>';$('md').style.display='flex';return}
   if(!show){$('md').style.display='none';return}
   const N=V.names,hostMe=V.host===V.me;
   let h='<b style="color:var(--gold);font-size:18px">'+(sm.moon>=0?'🌙 '+E(N[sm.moon])+' Moon زد!':'پایان دست '+V.handNo)+'</b><table><tr><th></th><th>این دست</th><th>جمع</th></tr>'+
@@ -212,14 +388,14 @@ function overlay(){const sm=V.sum,show=(V.phase==='sum'||V.phase==='over')&&sm;i
   if(V.phase==='over')h+='<div style="font-size:18px">🏁 برنده: <b style="color:var(--gold)">'+E(N[sm.win])+'</b> ('+sm.tot[sm.win]+')<br>💔 آخر: '+E(N[sm.tot.indexOf(Math.max(...sm.tot))])+'</div>';
   else if(sm.tie)h+='<div>⚖️ مساوی برای اول — یک دست دیگر</div>';
   const t=V.phase==='over'?'newgame':'next';
-  h+=hostMe?'<button onclick="act(\''+t+'\')">'+(V.phase==='over'?'🎮 بازی جدید':'▶️ دست بعدی')+'</button>':'<div style="opacity:.8;font-size:13px">منتظر میزبان…</div>';
+  h+=hostMe?'<button onclick="act(\''+t+'\')">'+(V.phase==='over'?'🔄 بازی مجدد با همین افراد':'▶️ دست بعدی')+'</button>':'<div style="opacity:.8;font-size:13px">منتظر میزبان…</div>';
   $('mc').innerHTML=h;$('md').style.display='flex'}
-async function loadGlobalStats(){const box=$('globalStats');if(!box)return;box.textContent='در حال دریافت…';try{const r=await fetch(BASE+'/api/stats',{cache:'no-store'});if(!r.ok)throw 0;const d=await r.json(),rows=Object.entries(d.players||{}).sort((a,b)=>b[1].wins-a[1].wins);box.innerHTML=rows.length?'<table><tr><th>بازیکن</th><th>بازی</th><th>🏆 برد</th><th>💔 باخت</th><th>🌙 Moon</th><th>آنلاین</th><th>واقعی</th></tr>'+rows.map(([n,x])=>'<tr><td>'+E(n)+'</td><td>'+x.games+'</td><td>'+x.wins+'</td><td>'+x.losses+'</td><td>'+x.moons+'</td><td>'+(x.online?.wins||0)+' / '+(x.online?.losses||0)+'</td><td>'+(x.real?.wins||0)+' / '+(x.real?.losses||0)+'</td></tr>').join('')+'</table>':'هنوز نتیجه‌ای ثبت نشده است.'}catch(e){box.textContent='دریافت آمار از سرور ممکن نشد.'}}
+async function loadGlobalStats(){const box=$('globalStats');if(!box)return;box.textContent='در حال دریافت…';try{const r=await fetch(BASE+'/api/stats',{cache:'no-store'});if(!r.ok)throw 0;const d=await r.json(),rows=Object.entries(d.players||{}).sort((a,b)=>b[1].wins-a[1].wins);box.innerHTML=rows.length?'<table><tr><th>بازیکن</th><th>بازی</th><th>🏆 برد</th><th>💔 باخت</th><th>🌙 Moon</th><th>آنلاین</th><th>واقعی</th></tr>'+rows.map(([n,x])=>'<tr><td>'+E(x.name||n)+'</td><td>'+x.games+'</td><td>'+x.wins+'</td><td>'+x.losses+'</td><td>'+x.moons+'</td><td>'+(x.online?.wins||0)+' / '+(x.online?.losses||0)+'</td><td>'+(x.real?.wins||0)+' / '+(x.real?.losses||0)+'</td></tr>').join('')+'</table>':'هنوز نتیجه‌ای ثبت نشده است.'}catch(e){box.textContent='دریافت آمار از سرور ممکن نشد.'}}
 function doPass(){if(sel.length===3)act('pass',{ids:sel.slice()})}
 $('hand').onclick=e=>{const d=e.target.closest('.cd');if(!d||!V)return;const id=+d.dataset.i;
   if(V.phase==='pass'&&!V.passed[V.me]){const i=sel.indexOf(id);if(i>=0)sel.splice(i,1);else if(sel.length<3)sel.push(id);render()}
   else if(V.phase==='play'&&V.turn===V.me&&V.legal.includes(id))act('play',{id})};
-$('nm').value=ls.get('hearts_name')||'';$('rm').value=qp.get('room')||ls.get('hearts_room')||'';
+$('nm').value=ls.get('hearts_name')||'';profileAvatar=ls.get('hearts_avatar')||'gold';$('rm').value=qp.get('room')||ls.get('hearts_room')||'';
 window.addEventListener('load',()=>{loadRooms();setInterval(()=>{if(!document.hidden&&!V)loadRooms()},10000);const t=window.Telegram&&Telegram.WebApp;if(t){t.ready();t.expand();const u=t.initDataUnsafe;
   if(u&&u.user&&!$('nm').value)$('nm').value=u.user.first_name||'';if(u&&u.start_param&&!qp.get('room'))$('rm').value=u.start_param}
   if(http&&navigator.serviceWorker)navigator.serviceWorker.register('/sw.js').catch(()=>toast('نصب آفلاین در این مرورگر فعال نشد'));

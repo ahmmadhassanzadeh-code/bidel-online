@@ -1,201 +1,152 @@
-// Bidel (Hearts) online server — zero dependencies.  Run:  node hearts-server.js
-// Serves the game page at "/" and runs rooms: HTTP POST for moves, Server-Sent Events for live updates.
-const http=require('http'),fs=require('fs'),path=require('path');
-const PORT=process.env.PORT||3000,K=process.env.FAST?0:1;
-const CORS={'Access-Control-Allow-Origin':'*','Access-Control-Allow-Methods':'GET,POST,OPTIONS','Access-Control-Allow-Headers':'Content-Type'};
+// Bidel (Hearts) — production-oriented lightweight server.
+// Persistent statistics/profiles use PostgreSQL when DATABASE_URL is configured.
+// Room state remains in memory by design; optional STATE_FILE can restore rooms on hosts with persistent disks.
+const http=require('http'),fs=require('fs'),path=require('path'),crypto=require('crypto');
+const PORT=Number(process.env.PORT||3000),K=process.env.FAST?0:1,TURN_TIMEOUT_MS=Math.min(90000,Math.max(30000,Number(process.env.TURN_TIMEOUT_MS||45000)));
+const CORS={'Access-Control-Allow-Origin':'*','Access-Control-Allow-Methods':'GET,POST,OPTIONS','Access-Control-Allow-Headers':'Content-Type, Authorization'};
 const rooms={};
-const globalStats={players:{},events:{}};
-const STATS_FILE=path.resolve(process.env.STATS_FILE||path.join(__dirname,'bidel-stats.json'));
-function loadStats(){try{if(fs.existsSync(STATS_FILE)){const d=JSON.parse(fs.readFileSync(STATS_FILE,'utf8'));globalStats.players=d.players||{};globalStats.events=d.events||{}}}catch(e){console.error('Stats restore failed:',e.message)}}
-function saveStats(){try{const tmp=STATS_FILE+'.tmp';fs.writeFileSync(tmp,JSON.stringify(globalStats));fs.renameSync(tmp,STATS_FILE)}catch(e){console.error('Stats save failed:',e.message)}}
-function statPlayer(n){return globalStats.players[n]||(globalStats.players[n]={games:0,wins:0,losses:0,moons:0,online:{games:0,wins:0,losses:0,moons:0},real:{games:0,wins:0,losses:0,moons:0}})}
-function recordStats(b){const id=String(b.eventId||'');if(!/^[\w:-]{8,120}$/.test(id))return{error:'شناسه نتیجه نامعتبر است'};if(globalStats.events[id])return{ok:1,duplicate:true};const names=Array.isArray(b.names)?b.names.map(x=>String(x||'').trim().slice(0,24)):[];if(names.length!==4||names.some(x=>!x))return{error:'نام بازیکنان نامعتبر است'};const src=b.source==='real'?'real':'online',w=Number(b.winner),l=Number(b.loser);if(!Number.isInteger(w)||!Number.isInteger(l)||w<0||w>3||l<0||l>3||w===l)return{error:'نتیجه نامعتبر است'};const moons=Array.isArray(b.moons)?b.moons:[],moonCounts=Array.isArray(b.moonCounts)?b.moonCounts:null,botSeats=Array.isArray(b.botSeats)?b.botSeats:[];if(src==='online'&&botSeats.some(Boolean))return{ok:1,ignored:true,reason:'bot_game'};names.forEach((n,i)=>{if(botSeats[i])return;const a=statPlayer(n),z=a[src];a.games++;z.games++;if(i===w){a.wins++;z.wins++}if(i===l){a.losses++;z.losses++}const m=moonCounts&&moonCounts.length===4?Math.max(0,Number(moonCounts[i])||0):moons.filter(x=>Number(x)===i).length;a.moons+=m;z.moons+=m});globalStats.events[id]=Date.now();const ids=Object.keys(globalStats.events);if(ids.length>5000)delete globalStats.events[ids[0]];saveStats();return{ok:1,stats:globalStats.players}}
-function safeStats(){return{players:globalStats.players}}
-// Simple per-client-IP limits for this small friends-only game.
 const rateBuckets=new Map();
-function rateAllowed(req,route){
-  // Render and similar reverse proxies provide the original client address here.
-  const forwarded=String(req.headers['x-forwarded-for']||'').split(',')[0].trim();
+const streamTickets=new Map();
+const lobbyChatMemory=[];const chatLastSent=new Map();
+const TRUST_PROXY=process.env.TRUST_PROXY==='1';
+const SECRET=process.env.SESSION_SECRET||(process.env.DATABASE_URL?crypto.createHash('sha256').update('bidel-session:'+process.env.DATABASE_URL).digest('hex'):crypto.randomBytes(32).toString('hex'));
+if(!process.env.SESSION_SECRET&&process.env.DATABASE_URL)console.warn('WARNING: SESSION_SECRET is not set; a stable key is derived from DATABASE_URL. Set an explicit persistent secret for production.');
+else if(!process.env.SESSION_SECRET)console.warn('WARNING: SESSION_SECRET and DATABASE_URL are not set; profile tokens will be invalidated after a restart.');
+let pg=null,dbReady=false,dbError='',dbRetryTimer=null;
+try{pg=require('pg')}catch(e){dbError='pg package is not installed'}
+const mem={players:new Map(),events:new Set()};
+
+function safeName(v,max=24){return String(v||'').replace(/[\u0000-\u001F\u007F<>\u2028\u2029]/g,'').trim().slice(0,max)}
+function validPid(pid){return /^[a-f0-9]{24}$/.test(String(pid||''))}
+function sign(v){return crypto.createHmac('sha256',SECRET).update(v).digest('hex')}
+function tokenFor(pid){return pid+'.'+sign(pid)}
+function validToken(pid,t){return validPid(pid)&&String(t||'')===tokenFor(pid)}
+function jsonSend(s,c,b,t='application/json; charset=utf-8'){s.writeHead(c,{...CORS,'Content-Type':t});s.end(Buffer.isBuffer(b)?b:(typeof b==='string'?b:JSON.stringify(b)))}
+function parseBody(q,limit=30000){return new Promise((resolve,reject)=>{let b='',tooLarge=false;q.on('data',d=>{if(tooLarge)return;b+=d;if(b.length>limit){tooLarge=true;const e=new Error('body too large');e.statusCode=413;reject(e)}});q.on('end',()=>{if(tooLarge)return;try{resolve(JSON.parse(b))}catch(e){reject(e)}});q.on('error',e=>{if(!tooLarge)reject(e)})})}
+function rateAllowed(req,route,pid=''){
+  const forwarded=TRUST_PROXY?String(req.headers['x-forwarded-for']||'').split(',')[0].trim():'';
   const ip=forwarded||req.socket.remoteAddress||'unknown';
-  const key=ip+'|'+route,now=Date.now();
-  const limit=route==='/api/join'?20:180,windowMs=60_000;
-  let b=rateBuckets.get(key);
-  if(!b||now-b.start>=windowMs){b={start:now,count:0};rateBuckets.set(key,b)}
-  b.count++;
-  if(rateBuckets.size>2000){for(const [k,v] of rateBuckets)if(now-v.start>windowMs)rateBuckets.delete(k)}
+  const key=ip+'|'+String(pid||'')+'|'+route,now=Date.now(),limit=route==='/api/join'?30:180,windowMs=60000;
+  let b=rateBuckets.get(key);if(!b||now-b.start>=windowMs){b={start:now,count:0};rateBuckets.set(key,b)}
+  b.count++;if(rateBuckets.size>2500)for(const[k,v]of rateBuckets)if(now-v.start>windowMs)rateBuckets.delete(k);
   return b.count<=limit;
 }
-// File snapshots are opt-in: set STATE_FILE only when the host has persistent storage.
-// Render's ordinary free filesystem is ephemeral, so writing there is wasted work.
-const STATE_FILE=process.env.STATE_FILE?path.resolve(process.env.STATE_FILE):null;
-let saveTimer=null;
-function saveRooms(){
-  if(!STATE_FILE||saveTimer)return;
-  saveTimer=setTimeout(()=>{
-    saveTimer=null;
-    try{
-      const data={};
-      for(const [k,g] of Object.entries(rooms)){
-        const {clients,t,...state}=g;
-        data[k]=state;
-      }
-      fs.mkdirSync(path.dirname(STATE_FILE),{recursive:true});
-      const tmp=STATE_FILE+'.tmp';
-      fs.writeFileSync(tmp,JSON.stringify(data));
-      fs.renameSync(tmp,STATE_FILE);
-    }catch(e){console.error('Room snapshot failed:',e.message)}
-  },500);
-  if(saveTimer.unref)saveTimer.unref();
-}
-function loadRooms(){
-  if(!STATE_FILE)return;
-  try{
-    if(!fs.existsSync(STATE_FILE))return;
-    const data=JSON.parse(fs.readFileSync(STATE_FILE,'utf8'));
-    for(const [k,g] of Object.entries(data)){
-      g.clients=new Set();g.t=null;g.active=Date.now();rooms[k]=g;
-      // Outside the lobby, let bots continue any interrupted hand after a restart.
-      // Preserve each former human PID so they can reclaim their seats on reconnect.
-      if(g.phase!=='lobby'){
-        g.seats=(g.seats||[]).map(s=>s&&!s.bot&&s.pid?{...s,pid:null,humanPid:s.pid,bot:true,human:true}:s);
-        if(g.phase==='pass'&&Array.isArray(g.passes)&&Array.isArray(g.H)){
-          for(let i=0;i<4;i++)if(isBot(g,i)&&!g.passes[i])g.passes[i]=botPass(g,i);
-          maybeExchange(g);
-        }
-      }
-    }
-    console.log('Restored '+Object.keys(rooms).length+' room(s)');
-  }catch(e){console.error('Room restore failed:',e.message)}
-}
-// cards are ids 0..51: suit=id/13|0 (0♣ 1♦ 2♠ 3♥), rank=id%13+2.  id 0 = 2♣, id 36 = Q♠
-const S=id=>id/13|0,R=id=>id%13+2,QS=36,pv=id=>S(id)===3?1:id===QS?13:0;
-const mn=(a,f)=>a.reduce((m,c)=>f(c)<f(m)?c:m),mx=(a,f)=>a.reduce((m,c)=>f(c)>f(m)?c:m);
-const OFF=[1,3,2];
 
-function legal(g,p){const h=g.H[p];
-  if(!g.trick.length){if(g.first)return h.filter(c=>c===0);const nh=h.filter(c=>S(c)!==3);return g.broken||!nh.length?h:nh}
-  const ls=S(g.trick[0].c),f=h.filter(c=>S(c)===ls);if(f.length)return f;
-  if(g.first){const np=h.filter(c=>S(c)!==3&&c!==QS);if(np.length)return np}
-  return h}
-function botPlay(g,p){const L=legal(g,p);if(L.length===1)return L[0];
-  if(!g.trick.length){const nq=L.filter(c=>c!==QS),nh=nq.filter(c=>S(c)!==3);return mn(nh.length?nh:nq.length?nq:L,c=>R(c)+(S(c)===2&&R(c)>=12?20:0))}
-  const ls=S(g.trick[0].c);
-  if(S(L[0])===ls){const cur=Math.max(...g.trick.filter(t=>S(t.c)===ls).map(t=>R(t.c))),tp=g.trick.reduce((a,t)=>a+pv(t.c),0),last=g.trick.length===3;
-    if(L.includes(QS)&&cur>12)return QS;
-    const lower=L.filter(c=>R(c)<cur),nq=L.filter(c=>c!==QS);
-    if(last&&tp===0)return mx(nq.length?nq:L,R);
-    if(lower.length)return mx(lower,R);
-    return mn(nq.length?nq:L,R)}
-  if(L.includes(QS))return QS;const hs=L.filter(c=>S(c)===3);return hs.length?mx(hs,R):mx(L,R)}
-const risk=c=>c===QS||(S(c)===2&&R(c)>12)?100+R(c):S(c)===3?R(c)+(R(c)>=10?10:0):R(c);
-const botPass=(g,p)=>g.H[p].slice().sort((a,b)=>risk(b)-risk(a)).slice(0,3);
+async function initDb(){if(!process.env.DATABASE_URL){console.warn('DATABASE_URL is not set: persistent stats/profiles are disabled.');return}if(!pg){console.error(dbError);return}try{const Pool=pg.Pool;const pool=new Pool({connectionString:process.env.DATABASE_URL,ssl:process.env.DATABASE_URL.includes('sslmode=require')?undefined:{rejectUnauthorized:false},max:5,idleTimeoutMillis:30000,connectionTimeoutMillis:10000});await pool.query(`CREATE TABLE IF NOT EXISTS bidel_players (player_id TEXT PRIMARY KEY,public_id TEXT,name TEXT NOT NULL,avatar TEXT NOT NULL DEFAULT 'gold',games INTEGER NOT NULL DEFAULT 0,wins INTEGER NOT NULL DEFAULT 0,losses INTEGER NOT NULL DEFAULT 0,moons INTEGER NOT NULL DEFAULT 0,online_games INTEGER NOT NULL DEFAULT 0,online_wins INTEGER NOT NULL DEFAULT 0,online_losses INTEGER NOT NULL DEFAULT 0,online_moons INTEGER NOT NULL DEFAULT 0,real_games INTEGER NOT NULL DEFAULT 0,real_wins INTEGER NOT NULL DEFAULT 0,real_losses INTEGER NOT NULL DEFAULT 0,real_moons INTEGER NOT NULL DEFAULT 0,created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW());CREATE TABLE IF NOT EXISTS bidel_events (event_id TEXT PRIMARY KEY,source TEXT NOT NULL,created_at TIMESTAMPTZ NOT NULL DEFAULT NOW());CREATE TABLE IF NOT EXISTS bidel_lobby_chat (id BIGSERIAL PRIMARY KEY, sender_key TEXT NOT NULL, name TEXT NOT NULL, message TEXT NOT NULL, created_at TIMESTAMPTZ NOT NULL DEFAULT NOW());`);
+await pool.query("ALTER TABLE bidel_players ADD COLUMN IF NOT EXISTS public_id TEXT");
+await pool.query("UPDATE bidel_players SET public_id=md5(random()::text || player_id) WHERE public_id IS NULL");
+await pool.query("CREATE UNIQUE INDEX IF NOT EXISTS bidel_players_public_id_idx ON bidel_players(public_id)");
+pool.on('error',e=>{dbError=e.message;console.error('PostgreSQL idle client error:',e.message)});pg.pool=pool;dbReady=true;const lc=await pool.query('SELECT id,sender_key,name,message,created_at FROM bidel_lobby_chat ORDER BY id DESC LIMIT 20');lobbyChatMemory.splice(0,lobbyChatMemory.length,...lc.rows.reverse().map(r=>({id:String(r.id),name:r.name,text:r.message,at:new Date(r.created_at).getTime()})));console.log('PostgreSQL connected');await migrateLegacyFile()}catch(e){dbError=e.message;console.error('PostgreSQL init failed:',e.message);if(process.env.DATABASE_URL&&!dbRetryTimer){dbRetryTimer=setTimeout(()=>{dbRetryTimer=null;void initDb()},30000);if(dbRetryTimer.unref)dbRetryTimer.unref()}}}
+async function migrateLegacyFile(){const f=path.resolve(process.env.STATS_FILE||path.join(__dirname,'bidel-stats.json'));if(!fs.existsSync(f)||!dbReady)return;try{const d=JSON.parse(fs.readFileSync(f,'utf8'));const players=d.players||{};for(const[name,x]of Object.entries(players)){const pid='legacy-'+crypto.createHash('sha256').update('bidel:'+name).digest('hex').slice(0,24);await pg.pool.query(`INSERT INTO bidel_players(player_id,public_id,name,games,wins,losses,moons,online_games,online_wins,online_losses,online_moons,real_games,real_wins,real_losses,real_moons) VALUES($1,md5(random()::text || $1),$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14) ON CONFLICT(player_id) DO NOTHING`,[pid,name,x.games||0,x.wins||0,x.losses||0,x.moons||0,x.online?.games||0,x.online?.wins||0,x.online?.losses||0,x.online?.moons||0,x.real?.games||0,x.real?.wins||0,x.real?.losses||0,x.real?.moons||0])}console.log('Legacy stats migration checked')}catch(e){console.error('Legacy migration failed:',e.message)}}
 
-const later=(g,ms,f)=>{clearTimeout(g.t);g.t=setTimeout(f,ms*K)};
-const isBot=(g,p)=>g.seats[p]&&g.seats[p].bot;
-function newRoom(code){return{code,seats:[null,null,null,null],phase:'lobby',hand:0,tot:[0,0,0,0],clients:new Set(),H:null,trick:[],pts:[0,0,0,0],passes:[],turn:-1,first:true,broken:false,sum:null,active:Date.now()}}
-function deal(g){clearTimeout(g.t);const d=[...Array(52).keys()];
-  for(let i=51;i>0;i--){const j=Math.random()*(i+1)|0;[d[i],d[j]]=[d[j],d[i]]}
-  g.H=[0,1,2,3].map(i=>d.slice(i*13,i*13+13).sort((a,b)=>a-b));g.pts=[0,0,0,0];g.trick=[];g.broken=false;g.first=true;g.sum=null;g.turn=-1;
-  g.passes=[null,null,null,null];
-  if(g.hand%4===3)beginPlay(g);
-  else{g.phase='pass';for(let p=0;p<4;p++)if(isBot(g,p))g.passes[p]=botPass(g,p);maybeExchange(g)}
-  push(g)}
-function maybeExchange(g){if(g.phase!=='pass'||g.passes.some(x=>!x))return;const off=OFF[g.hand%4];
-  const nh=g.H.map((h,p)=>h.filter(c=>!g.passes[p].includes(c)));g.passes.forEach((cs,p)=>nh[(p+off)%4].push(...cs));
-  g.H=nh.map(h=>h.sort((a,b)=>a-b));beginPlay(g)}
+function memPlayer(pid,name,avatar='gold'){let p=mem.players.get(pid);if(!p){p={player_id:pid,public_id:crypto.randomUUID(),name,avatar,games:0,wins:0,losses:0,moons:0,online:{games:0,wins:0,losses:0,moons:0},real:{games:0,wins:0,losses:0,moons:0}};mem.players.set(pid,p)}else{p.name=name||p.name;p.avatar=avatar||p.avatar}return p}
+async function upsertProfile(pid,name,avatar){if(dbReady){const r=await pg.pool.query(`INSERT INTO bidel_players(player_id,public_id,name,avatar) VALUES($1,md5(random()::text || $1),$2,$3) ON CONFLICT(player_id) DO UPDATE SET name=EXCLUDED.name,avatar=EXCLUDED.avatar,updated_at=NOW() RETURNING public_id,name,avatar,games,wins,losses,moons,online_games,online_wins,online_losses,online_moons,real_games,real_wins,real_losses,real_moons`,[pid,name,avatar]);return r.rows[0]}return memPlayer(pid,name,avatar)}
+function publicProfile(r){return{public_id:r.public_id||crypto.createHash('sha256').update(String(r.player_id||'')).digest('hex').slice(0,24),name:r.name,avatar:r.avatar,games:r.games||0,wins:r.wins||0,losses:r.losses||0,moons:r.moons||0,online:{games:r.online_games||r.online?.games||0,wins:r.online_wins||r.online?.wins||0,losses:r.online_losses||r.online?.losses||0,moons:r.online_moons||r.online?.moons||0},real:{games:r.real_games||r.real?.games||0,wins:r.real_wins||r.real?.wins||0,losses:r.real_losses||r.real?.losses||0,moons:r.real_moons||r.real?.moons||0}}}
+async function getProfile(pid){if(dbReady){const r=await pg.pool.query(`SELECT * FROM bidel_players WHERE player_id=$1`,[pid]);return r.rows[0]||null}return mem.players.get(pid)||null}
+async function statsList(){if(dbReady){const r=await pg.pool.query(`SELECT * FROM bidel_players WHERE games>0 ORDER BY wins DESC, games DESC, name ASC`);return{persistent:true,players:Object.fromEntries(r.rows.map(x=>[publicProfile(x).public_id,publicProfile(x)]))}}return{persistent:false,reason:'DATABASE_URL is not configured',players:Object.fromEntries([...mem.players.values()].filter(x=>x.games>0).map(x=>[publicProfile(x).public_id,publicProfile(x)]))}}
+async function recordStats(b,trustedServer=false){if(!validPid(b.playerId)||!validToken(b.playerId,b.token))return{error:'شناسه بازیکن معتبر نیست'};const id=String(b.eventId||'');if(!/^[\w:-]{8,160}$/.test(id))return{error:'شناسه نتیجه نامعتبر است'};const source=b.source==='real'?'real':'online';if(b.agreedEnd)return{ok:1,ignored:true,reason:'agreed_end'};if(source==='online'&&b.botEver)return{ok:1,ignored:true,reason:'bot_game'};const names=Array.isArray(b.names)?b.names.map(x=>safeName(x)):[];if(names.length!==4||names.some(x=>!x))return{error:'نام بازیکنان نامعتبر است'};
+  if(source==='real'&&new Set(names.map(n=>n.toLocaleLowerCase())).size!==4)return{error:'نام بازیکنان امتیازشمار باید متفاوت باشد'};
+  if(!trustedServer&&source==='real')b.playerIds=names.map((n,i)=>i===0?b.playerId:'legacy-'+crypto.createHash('sha256').update('bidel:'+n.trim().toLocaleLowerCase()).digest('hex').slice(0,24));
+  const w=Number(b.winner),l=Number(b.loser);if(!Number.isInteger(w)||!Number.isInteger(l)||w<0||w>3||l<0||l>3||w===l)return{error:'نتیجه نامعتبر است'};const rawMoons=Array.isArray(b.moonCounts)&&b.moonCounts.length===4?b.moonCounts:[0,0,0,0];
+  if(rawMoons.some(x=>!Number.isInteger(Number(x))||Number(x)<0||Number(x)>1000))return{error:'آمار Moon نامعتبر است'};
+  const moons=rawMoons.map(Number);if(dbReady){const client=await pg.pool.connect();try{await client.query('BEGIN');const seen=await client.query('SELECT 1 FROM bidel_events WHERE event_id=$1 FOR UPDATE',[id]);if(seen.rowCount){await client.query('ROLLBACK');return{ok:1,duplicate:true}}const resolvedIds=[...(b.playerIds||[])];while(resolvedIds.length<4)resolvedIds.push('');for(let i=0;i<4;i++){if(!resolvedIds[i])resolvedIds[i]='legacy-'+crypto.createHash('sha256').update('bidel:'+names[i]+':'+i).digest('hex').slice(0,24);const q=source==='online'?`online_games=online_games+1,online_wins=online_wins+$2,online_losses=online_losses+$3,online_moons=online_moons+$4`:`real_games=real_games+1,real_wins=real_wins+$2,real_losses=real_losses+$3,real_moons=real_moons+$4`;await client.query(`INSERT INTO bidel_players(player_id,public_id,name,games,wins,losses,moons) VALUES($1,md5(random()::text || $1),$5,$6,$7,$8,$9) ON CONFLICT(player_id) DO UPDATE SET name=EXCLUDED.name,games=bidel_players.games+1,wins=bidel_players.wins+$2,losses=bidel_players.losses+$3,moons=bidel_players.moons+$4,${q},updated_at=NOW()`,[resolvedIds[i],i===w?1:0,i===l?1:0,moons[i],names[i],1,i===w?1:0,i===l?1:0,moons[i]])}await client.query('INSERT INTO bidel_events(event_id,source) VALUES($1,$2)',[id,source]);await client.query('COMMIT');return{ok:1,persistent:true}}catch(e){await client.query('ROLLBACK');throw e}finally{client.release()}}
+if(mem.events.has(id))return{ok:1,duplicate:true,persistent:false};const ps=b.playerIds&&b.playerIds.length===4?b.playerIds:names.map((n,i)=>'legacy-'+crypto.createHash('sha256').update('bidel:'+n+':'+i).digest('hex').slice(0,24));for(let i=0;i<4;i++){const p=memPlayer(ps[i],names[i]);p.games++;p.wins+=i===w?1:0;p.losses+=i===l?1:0;p.moons+=moons[i];p[source].games++;p[source].wins+=i===w?1:0;p[source].losses+=i===l?1:0;p[source].moons+=moons[i]}mem.events.add(id);return{ok:1,persistent:false}}
+
+const STATE_FILE=process.env.STATE_FILE?path.resolve(process.env.STATE_FILE):null;let saveTimer=null;
+async function readLobbyChat(){if(dbReady){const r=await pg.pool.query('SELECT id,name,message,created_at FROM bidel_lobby_chat ORDER BY id DESC LIMIT 20');return r.rows.reverse().map(x=>({id:String(x.id),name:x.name,text:x.message,at:new Date(x.created_at).getTime()}))}return lobbyChatMemory.slice(-20)}
+async function addGlobalLobbyChat(b,req){
+ const text=safeName(b.text,240);if(!text)return{error:'پیام خالی است'};
+ const pid=String(b.pid||''),token=String(b.token||''),profile=validToken(pid,token)?await getProfile(pid):null;
+ const name=profile&&profile.name?safeName(profile.name,20):'مهمان';
+ const sender=validToken(pid,token)?pid:(TRUST_PROXY?String(req.headers['x-forwarded-for']||'').split(',')[0]:req.socket.remoteAddress||'guest');
+ const now=Date.now(),last=chatLastSent.get(sender)||0;if(now-last<2000)return{error:'برای ارسال پیام بعدی کمی صبر کن'};chatLastSent.set(sender,now);
+ if(dbReady){await pg.pool.query('INSERT INTO bidel_lobby_chat(sender_key,name,message) VALUES($1,$2,$3)',[sender,name,text]);await pg.pool.query('DELETE FROM bidel_lobby_chat WHERE id NOT IN (SELECT id FROM bidel_lobby_chat ORDER BY id DESC LIMIT 20)')}
+ else{lobbyChatMemory.push({id:crypto.randomUUID(),name,text,at:now});if(lobbyChatMemory.length>20)lobbyChatMemory.splice(0,lobbyChatMemory.length-20)}
+ return{ok:1,messages:await readLobbyChat()}
+}
+function saveRooms(){if(!STATE_FILE||saveTimer)return;saveTimer=setTimeout(()=>{saveTimer=null;try{const data={};for(const[k,g]of Object.entries(rooms)){const{clients,t,...state}=g;data[k]=state}fs.mkdirSync(path.dirname(STATE_FILE),{recursive:true});const tmp=STATE_FILE+'.tmp';fs.writeFileSync(tmp,JSON.stringify(data));fs.renameSync(tmp,STATE_FILE)}catch(e){console.error('Room snapshot failed:',e.message)}},500);if(saveTimer.unref)saveTimer.unref()}
+function loadRooms(){if(!STATE_FILE)return;try{if(!fs.existsSync(STATE_FILE))return;const data=JSON.parse(fs.readFileSync(STATE_FILE,'utf8'));for(const[k,g]of Object.entries(data)){g.clients=new Set();g.t=null;g.active=Date.now();rooms[k]=g;if(g.phase!=='lobby'){g.seats=(g.seats||[]).map(s=>s&&!s.bot&&s.pid?{...s,pid:null,humanPid:s.pid,bot:true,human:true}:s);if(g.phase==='pass'&&Array.isArray(g.passes)&&Array.isArray(g.H)){for(let i=0;i<4;i++)if(isBot(g,i)&&!g.passes[i])g.passes[i]=botPass(g,i);maybeExchange(g)}
+    }}console.log('Restored '+Object.keys(rooms).length+' room(s)')}catch(e){console.error('Room restore failed:',e.message)}}
+
+const S=id=>id/13|0,R=id=>id%13+2,QS=36,pv=id=>S(id)===3?1:id===QS?13:0,OFF=[1,3,2];
+function legal(g,p){const h=g.H[p];if(!g.trick.length){if(g.first)return h.filter(c=>c===0);const nh=h.filter(c=>S(c)!==3);return g.broken||!nh.length?h:nh}const ls=S(g.trick[0].c),f=h.filter(c=>S(c)===ls);if(f.length)return f;if(g.first){const np=h.filter(c=>S(c)!==3&&c!==QS);if(np.length)return np}return h}
+function botPlay(g,p){const L=legal(g,p);if(L.length===1)return L[0];if(!g.trick.length){const nq=L.filter(c=>c!==QS),nh=nq.filter(c=>S(c)!==3);return nh[0]??nq[0]??L[0]}const ls=S(g.trick[0].c);if(S(L[0])===ls){const cur=Math.max(...g.trick.filter(t=>S(t.c)===ls).map(t=>R(t.c))),tp=g.trick.reduce((a,t)=>a+pv(t.c),0),last=g.trick.length===3;if(L.includes(QS)&&cur>12)return QS;const lower=L.filter(c=>R(c)<cur),nq=L.filter(c=>c!==QS);if(last&&tp===0)return (nq.length?nq:L).slice().sort((a,b)=>R(b)-R(a))[0];if(lower.length)return lower.sort((a,b)=>R(b)-R(a))[0];return nq.length?nq.sort((a,b)=>R(a)-R(b))[0]:L[0]}if(L.includes(QS))return QS;const hs=L.filter(c=>S(c)===3);return hs.length?hs.sort((a,b)=>R(b)-R(a))[0]:L.sort((a,b)=>R(b)-R(a))[0]}
+function risk(c){return c===QS||(S(c)===2&&R(c)>12)?100+R(c):S(c)===3?R(c)+(R(c)>=10?10:0):R(c)}
+function botPass(g,p){return g.H[p].slice().sort((a,b)=>risk(b)-risk(a)).slice(0,3)}
+const later=(g,ms,f)=>{clearTimeout(g.t);g.t=setTimeout(f,ms*K)},isBot=(g,p)=>!!(g.seats[p]&&g.seats[p].bot);
+function newRoom(code){return{code,host:null,seats:[null,null,null,null],phase:'lobby',gameId:null,hand:0,tot:[0,0,0,0],clients:new Set(),H:null,trick:[],pts:[0,0,0,0],passes:[],turn:-1,first:true,broken:false,sum:null,active:Date.now(),chat:[],lobbyChat:[],received:[[],[],[],[]],passSeen:[false,false,false,false],botEver:false,statsRecorded:false}}
+function deal(g){clearTimeout(g.t);g.turnDeadline=null;const d=[...Array(52).keys()];for(let i=51;i>0;i--){const j=Math.random()*(i+1)|0;[d[i],d[j]]=[d[j],d[i]]}g.H=[0,1,2,3].map(i=>d.slice(i*13,i*13+13).sort((a,b)=>a-b));g.pts=[0,0,0,0];g.trick=[];g.broken=false;g.first=true;g.sum=null;g.turn=-1;g.passes=[null,null,null,null];g.received=[[],[],[],[]];g.passSeen=[false,false,false,false];if(g.hand%4===3)beginPlay(g);else{g.phase='pass';for(let p=0;p<4;p++)if(isBot(g,p))g.passes[p]=botPass(g,p);maybeExchange(g)}push(g)}
+function maybeExchange(g){if(g.phase!=='pass'||g.passes.some(x=>!x))return;const off=OFF[g.hand%4],nh=g.H.map((h,p)=>h.filter(c=>!g.passes[p].includes(c)));g.received=[[],[],[],[]];g.passes.forEach((cs,p)=>{const to=(p+off)%4;nh[to].push(...cs);g.received[to]=cs.slice()});g.H=nh.map(h=>h.sort((a,b)=>a-b));g.phase='reveal';g.passSeen=g.seats.map(s=>!!(s&&s.bot));if(g.passSeen.every(Boolean))beginPlay(g)}
+function confirmPassSeen(g,me){if(g.phase!=='reveal'||g.passSeen[me])return{error:'در این مرحله تأیید لازم نیست'};g.passSeen[me]=true;if(g.passSeen.every(Boolean))beginPlay(g);push(g);return{ok:1}}
 function beginPlay(g){g.phase='play';g.turn=g.H.findIndex(h=>h.includes(0));schedule(g)}
-function schedule(g){if(g.phase==='play'&&g.turn>=0&&isBot(g,g.turn))later(g,700,()=>{if(g.phase==='play'&&g.turn>=0&&isBot(g,g.turn))playCard(g,g.turn,botPlay(g,g.turn))})}
-function playCard(g,p,c){g.H[p]=g.H[p].filter(x=>x!==c);g.trick.push({p,c});if(S(c)===3)g.broken=true;
-  if(g.trick.length<4){g.turn=(p+1)%4;push(g);schedule(g);return}
-  g.turn=-1;push(g);later(g,1300,()=>resolve(g))}
-const winner=g=>{const ls=S(g.trick[0].c);let w=g.trick[0];g.trick.forEach(t=>{if(S(t.c)===ls&&R(t.c)>R(w.c))w=t});return w.p};
-function resolve(g){const w=winner(g);g.pts[w]+=g.trick.reduce((a,t)=>a+pv(t.c),0);g.trick=[];g.first=false;
-  if(!g.H[0].length){endHand(g);return}g.turn=w;push(g);schedule(g)}
-function endHand(g){let moon=-1;g.pts.forEach((v,i)=>{if(v===26)moon=i});if(moon>=0){g.moonCounts=g.moonCounts||[0,0,0,0];g.moonCounts[moon]++;g.pts=g.pts.map((_,i)=>i===moon?0:26)}
-  g.tot=g.tot.map((v,i)=>v+g.pts[i]);g.hand++;g.turn=-1;
-  const m=Math.min(...g.tot),win=g.tot.map((v,i)=>v===m?i:-1).filter(i=>i>=0),over=g.tot.some(v=>v>=100),done=over&&win.length===1;
-  g.phase=done?'over':'sum';if(done)g.endReq=null;g.sum={pts:g.pts.slice(),tot:g.tot.slice(),moon,win:done?win[0]:-1,tie:over&&!done};
-  if(done&&!g.statsRecorded){g.statsRecorded=true;recordStats({eventId:'online:'+g.code+':'+g.hand+':'+Date.now(),names:g.seats.map(s=>s.name),winner:win[0],loser:g.tot.indexOf(Math.max(...g.tot)),moonCounts:g.moonCounts||[0,0,0,0],botSeats:g.seats.map(s=>!!(s&&s.bot)),source:'online'})}
-  push(g);if(!done)later(g,25000,()=>{if(g.phase==='sum')deal(g)})}
-
-const seatOf=(g,pid)=>pid?g.seats.findIndex(s=>s&&(s.pid===pid||s.humanPid===pid)):-1;
-const onl=g=>g.seats.map(s=>!!(s&&!s.bot&&[...g.clients].some(c=>c.pid===s.pid)));
-function hostSeat(g){
-  // Never assign host authority to a bot. Prefer an online human; otherwise
-  // retain host authority with the first human seat so it returns on reconnect.
-  const online=onl(g),live=online.indexOf(true);
-  if(live>=0)return live;
-  return g.seats.findIndex(s=>s&&!s.bot&&s.pid);
+function schedule(g){
+  clearTimeout(g.t);g.turnDeadline=null;
+  if(g.phase!=='play'||g.turn<0)return;
+  const p=g.turn;
+  if(isBot(g,p)){g.turnDeadline=Date.now()+650;later(g,650,()=>{if(g.phase==='play'&&g.turn===p&&isBot(g,p))playCard(g,p,botPlay(g,p))});return}
+  g.turnDeadline=Date.now()+TURN_TIMEOUT_MS;
+  g.t=setTimeout(()=>{if(g.phase==='play'&&g.turn===p&&!isBot(g,p)){const choices=legal(g,p);if(choices.length)playCard(g,p,choices[0])}},TURN_TIMEOUT_MS);
+  if(g.t.unref)g.t.unref();
 }
-function view(g,me){const on=onl(g);
-  return{phase:g.phase,room:g.code,me,endReq:g.endReq||null,agreedEnd:!!g.agreedEnd,names:g.seats.map(s=>s?s.name:null),bot:g.seats.map(s=>!!(s&&s.bot)),on,host:hostSeat(g),
-    tot:g.tot,handNo:g.hand,pts:g.pts,trick:g.trick,turn:g.turn,first:g.first,counts:g.H?g.H.map(h=>h.length):[0,0,0,0],
-    hand:g.H&&me>=0?g.H[me]:[],legal:g.phase==='play'&&g.turn===me?legal(g,me):[],passed:g.passes.map(x=>!!x),dir:g.hand%4,sum:g.sum,
-    tw:g.trick.length===4?winner(g):-1}}
+function playCard(g,p,c){clearTimeout(g.t);g.turnDeadline=null;g.H[p]=g.H[p].filter(x=>x!==c);g.trick.push({p,c});if(S(c)===3)g.broken=true;if(g.trick.length<4){g.turn=(p+1)%4;push(g);schedule(g);return}g.turn=-1;push(g);later(g,1100,()=>resolve(g))}
+function winner(g){const ls=S(g.trick[0].c);let w=g.trick[0];g.trick.forEach(t=>{if(S(t.c)===ls&&R(t.c)>R(w.c))w=t});return w.p}
+function resolve(g){clearTimeout(g.t);g.turnDeadline=null;const w=winner(g);g.pts[w]+=g.trick.reduce((a,t)=>a+pv(t.c),0);g.trick=[];g.first=false;if(!g.H[0].length){endHand(g);return}g.turn=w;push(g);schedule(g)}
+async function recordOnlineStats(g,winnerIndex,loserIndex){
+  const hostIndex=Number.isInteger(g.host)?g.host:hostSeat(g);
+  const hostPlayer=g.seats[hostIndex]?.pid?g.seats[hostIndex]:g.seats.find(s=>s&&!s.bot&&s.pid);
+  if(!hostPlayer)return;
+  const payload={eventId:'online:'+g.gameId,playerId:hostPlayer.pid,token:tokenFor(hostPlayer.pid),names:g.seats.map(s=>s.name),playerIds:g.seats.map(s=>s&&s.pid||s&&s.humanPid||''),winner:winnerIndex,loser:loserIndex,moonCounts:g.moonCounts||[0,0,0,0],botEver:g.botEver||g.seats.some(s=>s&&s.bot),source:'online'};
+  for(let attempt=0;attempt<4;attempt++){
+    try{
+      const result=await recordStats(payload,true);
+      if(result&&!result.error&&(!process.env.DATABASE_URL||result.persistent)){g.statsRecorded=true;saveRooms();return}
+      throw new Error(result?.error||'ثبت نتیجه انجام نشد');
+    }catch(e){
+      console.error('Online stats record attempt '+(attempt+1)+' failed:',e.message);
+      if(attempt<3)await new Promise(resolve=>setTimeout(resolve,500*Math.pow(2,attempt)));
+    }
+  }
+  if(process.env.DATABASE_URL){const retry=setTimeout(()=>{if(!g.statsRecorded)void recordOnlineStats(g,winnerIndex,loserIndex)},30000);if(retry.unref)retry.unref()}
+}
+function endHand(g){clearTimeout(g.t);g.turnDeadline=null;let moon=-1;g.pts.forEach((v,i)=>{if(v===26)moon=i});if(moon>=0){g.moonCounts=g.moonCounts||[0,0,0,0];g.moonCounts[moon]++;g.pts=g.pts.map((_,i)=>i===moon?0:26)}g.tot=g.tot.map((v,i)=>v+g.pts[i]);g.hand++;g.turn=-1;const min=Math.min(...g.tot),win=g.tot.map((v,i)=>v===min?i:-1).filter(i=>i>=0),over=g.tot.some(v=>v>=100),done=over&&win.length===1;g.phase=done?'over':'sum';g.sum={pts:g.pts.slice(),tot:g.tot.slice(),moon,win:done?win[0]:-1,tie:over&&!done};if(done&&!g.statsRecorded&&!g.botEver&&!g.seats.some(s=>s&&s.bot))void recordOnlineStats(g,win[0],g.tot.indexOf(Math.max(...g.tot)));push(g);if(!done)later(g,25000,()=>{if(g.phase==='sum')deal(g)})}
+function seatOf(g,pid){return pid?g.seats.findIndex(s=>s&&(s.pid===pid||s.humanPid===pid)):-1}
+function onl(g){return g.seats.map(s=>!!(s&&!s.bot&&[...g.clients].some(c=>c.pid===s.pid)))}
+function hostSeat(g){
+  if(Number.isInteger(g.host)&&g.seats[g.host]&&!g.seats[g.host].bot)return g.host;
+  const online=onl(g),live=online.indexOf(true);if(live>=0)return live;
+  return g.seats.findIndex(s=>s&&(!s.bot||s.humanPid));
+}
+function view(g,me){const on=onl(g);return{phase:g.phase,room:g.code,gameId:g.gameId,me,endReq:g.endReq||null,agreedEnd:!!g.agreedEnd,names:g.seats.map(s=>s?s.name:null),bot:g.seats.map(s=>!!(s&&s.bot)),on,host:hostSeat(g),tot:g.tot,handNo:g.hand,pts:g.pts,trick:g.trick,turn:g.turn,turnDeadline:g.turnDeadline||null,first:g.first,counts:g.H?g.H.map(h=>h.length):[0,0,0,0],hand:g.H&&me>=0?g.H[me]:[],legal:g.phase==='play'&&g.turn===me?legal(g,me):[],passed:g.passes.map(x=>!!x),dir:g.hand%4,sum:g.sum,tw:g.trick.length===4?winner(g):-1,chat:g.chat.slice(-60),received:g.phase==='reveal'?((g.received||[[],[],[],[]])[me]||[]):[],passSeen:g.passSeen||[false,false,false,false],botEver:!!g.botEver}}
 function push(g){g.active=Date.now();for(const c of g.clients)c.res.write('data: '+JSON.stringify(view(g,seatOf(g,c.pid)))+'\n\n');saveRooms()}
-
-function join(b){const room=String(b.room||''),name=String(b.name||'').replace(/[<>]/g,'').trim().slice(0,14),pid=String(b.pid||'');
-  if(!/^[\w-]{3,20}$/.test(room)||!name||!/^[a-f0-9]{16,64}$/.test(pid))return{error:'اطلاعات نامعتبر'};
-  const g=rooms[room]||(rooms[room]=newRoom(room));let i=seatOf(g,pid);
-  if(i<0){i=g.phase==='lobby'?g.seats.findIndex(s=>!s):g.seats.findIndex(s=>s&&s.bot&&s.human);
-    if(i<0)return{error:g.phase==='lobby'?'اتاق پر است':'بازی شروع شده است'};g.seats[i]={name,pid,bot:false}}
-  else g.seats[i]={name,pid,bot:false};
-  push(g);return{seat:i}}
-function act(b){const g=rooms[b.room];if(!g)return{error:'اتاق پیدا نشد'};const me=seatOf(g,b.pid);if(me<0)return{error:'وارد اتاق نشده‌ای'};
-  const host=hostSeat(g)===me;
-  switch(b.type){
-    case'start':if(!host||g.phase!=='lobby')return{error:'فقط میزبان می‌تواند شروع کند'};if(g.seats.some(s=>!s))return{error:'برای شروع با بازیکنان واقعی، هر چهار صندلی باید پر باشد'};g.hand=0;g.tot=[0,0,0,0];g.moonCounts=[0,0,0,0];g.statsRecorded=false;deal(g);break;
-    case'startBots':if(!host||g.phase!=='lobby')return{error:'فقط میزبان می‌تواند شروع کند'};g.seats=g.seats.map((s,i)=>s||{name:'ربات '+(i+1),pid:null,bot:true});g.hand=0;g.tot=[0,0,0,0];g.moonCounts=[0,0,0,0];g.statsRecorded=false;deal(g);break;
-    case'requestEnd':if(g.phase==='lobby'||g.phase==='over'||g.phase==='agreed')return{error:'در این مرحله امکان درخواست پایان نیست'};if(g.endReq)return{error:'درخواست پایان در حال بررسی است'};g.endReq={by:me,votes:g.seats.map((s,i)=>s&&s.bot?true:null)};g.endReq.votes[me]=true;if(g.endReq.votes.every((v,i)=>i===me||v===true)){g.phase='agreed';g.agreedEnd=true;g.endReq=null}push(g);break;
-    case'cancelEnd':if(!g.endReq||g.endReq.by!==me)return{error:'درخواستی برای لغو نداری'};g.endReq=null;push(g);break;
-    case'voteEnd':if(!g.endReq||g.endReq.by===me||g.endReq.votes[me]!==null)return{error:'امکان ثبت رأی وجود ندارد'};g.endReq.votes[me]=!!b.approve;if(!b.approve){g.endReq=null;push(g);return{ok:1,rejected:true}}if(g.endReq.votes.every((v,i)=>i===g.endReq.by||v===true)){g.phase='agreed';g.agreedEnd=true;g.endReq=null;clearTimeout(g.t)}push(g);break;
-    case'pass':{if(g.phase!=='pass'||g.passes[me])return{error:'الان نمی‌شود'};const ids=b.ids;
-      if(!Array.isArray(ids)||ids.length!==3||new Set(ids).size!==3||!ids.every(c=>g.H[me].includes(c)))return{error:'ورق نامعتبر'};
-      g.passes[me]=ids;maybeExchange(g);push(g);break}
-    case'play':if(g.phase!=='play'||g.turn!==me)return{error:'نوبت تو نیست'};if(!legal(g,me).includes(b.id))return{error:'این ورق مجاز نیست'};playCard(g,me,b.id);break;
-    case'next':if(!host||g.phase!=='sum')return{error:'فقط میزبان'};deal(g);break;
-    case'newgame':if(!host||g.phase!=='over')return{error:'فقط میزبان'};g.hand=0;g.tot=[0,0,0,0];g.moonCounts=[0,0,0,0];g.statsRecorded=false;g.endReq=null;g.agreedEnd=false;deal(g);break;
-    case'bot':{const t=b.seat,s=Number.isInteger(b.seat)?g.seats[t]:null;if(!host||g.phase==='lobby'||!Number.isInteger(b.seat)||t<0||t>3||!s||s.bot||t===me||onl(g)[t])return{error:'نشد'};
-      // Keep the former player's id so the same person can reclaim this seat.
-      g.seats[t]={name:s.name,pid:null,humanPid:s.pid||s.humanPid||null,bot:true,human:!!(s.pid||s.humanPid)};
-      if(g.phase==='pass'&&!g.passes[t]){g.passes[t]=botPass(g,t);maybeExchange(g)}
-      push(g);schedule(g);break}
-    default:return{error:'دستور نامعتبر'}}
-  return{ok:1}}
+function addChat(g,me,text){text=safeName(text,240);if(!text)return{error:'پیام خالی است'};const list=g.chat;list.push({id:crypto.randomUUID(),p:me,name:g.seats[me]?.name||'بازیکن',text,at:Date.now()});if(list.length>100)list.splice(0,list.length-100);push(g);return{ok:1}}
+function join(b){const room=String(b.room||''),name=safeName(b.name,14),pid=String(b.pid||'');if(!/^[\w-]{3,20}$/.test(room)||!name||!validPid(pid)||!validToken(pid,b.token))return{error:'اطلاعات ورود یا توکن معتبر نیست'};const g=rooms[room]||(rooms[room]=newRoom(room));let i=seatOf(g,pid);if(i<0){i=g.phase==='lobby'?g.seats.findIndex(s=>!s):g.seats.findIndex(s=>s&&s.bot&&s.humanPid===pid);if(i<0)return{error:g.phase==='lobby'?'اتاق پر است':'بازی شروع شده است'};const old=g.seats[i];g.seats[i]={name,pid,bot:false,humanPid:null};if(old&&old.bot)g.botEver=true}else g.seats[i]={...g.seats[i],name,pid,bot:false,humanPid:null};push(g);return{seat:i}}
+function act(b){const g=rooms[b.room];if(!g)return{error:'اتاق پیدا نشد'};if(!validToken(b.pid,b.token))return{error:'توکن معتبر نیست'};const me=seatOf(g,b.pid);if(me<0)return{error:'وارد اتاق نشده‌ای'};const host=hostSeat(g)===me;switch(b.type){case'leave':if(!['lobby','agreed','over'].includes(g.phase))return{error:'در میانه بازی نمی‌توان اتاق را ترک کرد'};g.seats[me]=null;g.chat=[];if(!g.seats.some(s=>s&&!s.bot)){clearTimeout(g.t);for(const c of g.clients){try{c.res.end()}catch(e){}}delete rooms[g.code];return{ok:1,left:true}}push(g);return{ok:1,left:true};case'start':if(!host||g.phase!=='lobby')return{error:'فقط میزبان می‌تواند شروع کند'};if(g.seats.some(s=>!s||s.bot||!s.pid))return{error:'برای شروع با بازیکنان واقعی، هر چهار صندلی باید با بازیکن واقعی پر باشد'};g.host=me;g.gameId='g-'+crypto.randomUUID();g.hand=0;g.tot=[0,0,0,0];g.moonCounts=[0,0,0,0];g.statsRecorded=false;g.botEver=false;g.agreedEnd=false;g.chat=[];deal(g);break;case'startBots':if(!host||g.phase!=='lobby')return{error:'فقط میزبان می‌تواند شروع کند'};g.host=me;g.gameId='g-'+crypto.randomUUID();g.seats=g.seats.map((s,i)=>s||{name:'ربات '+(i+1),pid:null,bot:true});g.botEver=true;g.hand=0;g.tot=[0,0,0,0];g.moonCounts=[0,0,0,0];g.statsRecorded=false;g.agreedEnd=false;g.chat=[];deal(g);break;case'requestEnd':if(g.phase==='lobby'||g.phase==='over'||g.phase==='agreed')return{error:'در این مرحله امکان درخواست پایان نیست'};if(g.endReq)return{error:'درخواست پایان در حال بررسی است'};g.endReq={by:me,votes:g.seats.map((s,i)=>s&&s.bot?true:null)};g.endReq.votes[me]=true;if(g.endReq.votes.every(v=>v===true)){g.phase='agreed';g.agreedEnd=true;g.endReq=null;clearTimeout(g.t);g.turnDeadline=null}push(g);break;case'cancelEnd':if(!g.endReq||g.endReq.by!==me)return{error:'درخواستی برای لغو نداری'};g.endReq=null;push(g);break;case'voteEnd':if(!g.endReq||g.endReq.by===me||g.endReq.votes[me]!==null)return{error:'امکان ثبت رأی وجود ندارد'};g.endReq.votes[me]=!!b.approve;if(!b.approve){g.endReq=null;push(g);return{ok:1,rejected:true}}if(g.endReq.votes.every(v=>v===true)){g.phase='agreed';g.agreedEnd=true;g.endReq=null;clearTimeout(g.t);g.turnDeadline=null}push(g);break;case'chat':if(g.phase==='over'||g.phase==='agreed')return{error:'چت در این مرحله فعال نیست'};{const key='room:'+g.code+':'+b.pid,now=Date.now(),last=chatLastSent.get(key)||0;if(now-last<2000)return{error:'برای ارسال پیام بعدی کمی صبر کن'};chatLastSent.set(key,now);return addChat(g,me,b.text)}case'passSeen':return confirmPassSeen(g,me);case'pass':{if(g.phase!=='pass'||g.passes[me])return{error:'الان نمی‌شود'};const ids=b.ids;if(!Array.isArray(ids)||ids.length!==3||new Set(ids).size!==3||!ids.every(c=>g.H[me].includes(c)))return{error:'ورق نامعتبر'};g.passes[me]=ids;maybeExchange(g);push(g);break}case'play':if(g.phase!=='play'||g.turn!==me)return{error:'نوبت تو نیست'};if(!legal(g,me).includes(b.id))return{error:'این ورق مجاز نیست'};playCard(g,me,b.id);break;case'next':if(!host||g.phase!=='sum')return{error:'فقط میزبان'};deal(g);break;case'newgame':if(!host||g.phase!=='over'&&g.phase!=='agreed')return{error:'فقط میزبان'};if(g.seats.some(s=>!s)){g.phase='lobby';g.gameId=null;g.endReq=null;g.agreedEnd=false;g.sum=null;push(g);return{ok:1,waiting:true}}g.hand=0;g.tot=[0,0,0,0];g.moonCounts=[0,0,0,0];g.statsRecorded=false;g.endReq=null;g.agreedEnd=false;g.gameId='g-'+crypto.randomUUID();g.botEver=g.botEver||g.seats.some(s=>s&&s.bot);deal(g);break;case'bot':{const t=Number(b.seat),s=g.seats[t];if(!host||g.phase==='lobby'||!Number.isInteger(t)||t<0||t>3||!s||s.bot||t===me||onl(g)[t])return{error:'نشد'};g.seats[t]={name:s.name,pid:null,bot:true,humanPid:s.pid||s.humanPid||null,human:true};g.botEver=true;if(g.phase==='reveal')g.passSeen[t]=true;if(g.phase==='pass'&&!g.passes[t]){g.passes[t]=botPass(g,t);maybeExchange(g)}push(g);schedule(g);break}default:return{error:'دستور نامعتبر'}}return{ok:1}}
 
 const FILES={'/':['hearts-online.html','text/html; charset=utf-8'],'/index.html':['hearts-online.html','text/html; charset=utf-8'],'/scorekeeper.html':['scorekeeper.html','text/html; charset=utf-8']};
 const MANIFEST=JSON.stringify({name:'بیدل',short_name:'بیدل',start_url:'/',display:'standalone',background_color:'#0d2818',theme_color:'#0d2818',lang:'fa',dir:'rtl',icons:[{src:'/icon.svg',sizes:'any',type:'image/svg+xml',purpose:'any'}]});
 const ICON='<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><rect width="512" height="512" rx="96" fill="#0d2818"/><text x="256" y="350" font-size="300" text-anchor="middle" fill="#ff5252">♥</text><text x="256" y="470" font-size="90" text-anchor="middle" fill="#ffd700">♠</text></svg>';
-http.createServer((q,s)=>{
-  const send=(c,b,t)=>{s.writeHead(c,{...CORS,'Content-Type':t||'application/json; charset=utf-8'});s.end(b)};
-  const u=new URL(q.url,'http://x');
-  if(q.method==='OPTIONS')return send(204,'');
-  // Public lobby directory: only rooms that are still waiting for players.
-  if(q.method==='GET'&&u.pathname==='/api/stats'){return send(200,JSON.stringify(safeStats()))}
-  if(q.method==='POST'&&u.pathname==='/api/stats/record'){let b='';q.on('data',d=>{b+=d;if(b.length>20000)q.destroy()});q.on('end',()=>{try{const v=recordStats(JSON.parse(b));send(v.error?400:200,JSON.stringify(v))}catch(e){send(400,'{\"error\":\"bad data\"}')}});return}
-  if(q.method==='GET'&&u.pathname==='/api/rooms'){
-    const list=Object.values(rooms)
-      .filter(g=>g.phase==='lobby'&&g.seats.some(s=>!s))
-      .sort((a,b)=>(b.active||0)-(a.active||0))
-      .map(g=>({code:g.code,players:g.seats.filter(Boolean).length,capacity:4}));
-    return send(200,JSON.stringify({rooms:list}));
-  }
-  if(q.method==='GET'&&u.pathname==='/api/stream'){const g=rooms[u.searchParams.get('room')],pid=u.searchParams.get('pid');
-    if(!g||seatOf(g,pid)<0)return send(404,'{"error":"no seat"}');
-    s.writeHead(200,{...CORS,'Content-Type':'text/event-stream','Cache-Control':'no-cache','Connection':'keep-alive','X-Accel-Buffering':'no'});
-    const c={res:s,pid};g.clients.add(c);s.write('retry: 2000\n\n');push(g);s.on('close',()=>{if(g.clients.delete(c))push(g)});return}
-  if(q.method==='POST'&&(u.pathname==='/api/join'||u.pathname==='/api/act')){
-    if(!rateAllowed(q,u.pathname))return send(429,JSON.stringify({error:'درخواست‌ها بیش از حد مجاز است؛ کمی صبر کن'}));
-    let b='';q.on('data',d=>{b+=d;if(b.length>1e4)q.destroy()});
-    q.on('end',()=>{let o;try{o=JSON.parse(b)}catch(e){return send(400,'{"error":"bad json"}')}
-      try{send(200,JSON.stringify(u.pathname==='/api/join'?join(o):act(o)))}catch(e){console.error(e);send(500,'{"error":"server"}')}});return}
-  if(u.pathname==='/manifest.json')return send(200,MANIFEST,'application/manifest+json');
-  if(u.pathname==='/icon.svg')return send(200,ICON,'image/svg+xml');
-  if(u.pathname==='/sw.js'&&q.method==='GET'){try{return send(200,fs.readFileSync(path.join(__dirname,'sw.js')),'text/javascript; charset=utf-8')}catch(e){return send(500,'{\"error\":\"sw missing\"}')}}
-  const f=FILES[u.pathname];if(f){try{return send(200,fs.readFileSync(path.join(__dirname,f[0])),f[1])}catch(e){}}
-  send(404,'{}');
-}).listen(PORT,()=>console.log('Bidel online on :'+PORT));
-loadRooms();loadStats();
-for(const g of Object.values(rooms)){if(g.phase==='play')schedule(g);else if(g.phase==='sum')later(g,25000,()=>{if(g.phase==='sum')deal(g)})}
+const server=http.createServer(async(q,s)=>{const u=new URL(q.url,'http://x');if(q.method==='OPTIONS')return jsonSend(s,204,'');
+  s.setHeader('X-Content-Type-Options','nosniff');s.setHeader('Referrer-Policy','strict-origin-when-cross-origin');s.setHeader('X-Frame-Options','SAMEORIGIN');
+  try{
+ if(q.method==='GET'&&u.pathname==='/api/health')return jsonSend(s,200,{ok:true,db:dbReady,rooms:Object.keys(rooms).length,players:Object.values(rooms).reduce((n,g)=>n+g.seats.filter(Boolean).length,0),uptime:Math.floor(process.uptime()),memory:process.memoryUsage().rss,sse_connections:Object.values(rooms).reduce((n,g)=>n+g.clients.size,0)});
+ if(q.method==='GET'&&u.pathname==='/api/stats')return jsonSend(s,200,await statsList());
+ if(q.method==='GET'&&u.pathname==='/api/leaderboard'){const all=Object.values((await statsList()).players),players=all.filter(p=>(p.online?.games||0)>0).sort((a,b)=>(b.online.wins-a.online.wins)||(b.online.games-a.online.games)).slice(0,100).map(p=>({...p,games:p.online.games,wins:p.online.wins,losses:p.online.losses,moons:p.online.moons}));return jsonSend(s,200,{persistent:dbReady,players})}
+ if(q.method==='GET'&&u.pathname==='/api/profile'){const pid=u.searchParams.get('pid'),token=String(q.headers.authorization||'').replace(/^Bearer\s+/i,'');if(!validToken(pid,token))return jsonSend(s,403,{error:'توکن معتبر نیست'});const p=await getProfile(pid);return jsonSend(s,200,{profile:p?publicProfile(p):null})}
+ if(q.method==='POST'&&u.pathname==='/api/profile'){const b=await parseBody(q);if(!rateAllowed(q,u.pathname,b.pid))return jsonSend(s,429,{error:'کمی صبر کن'});if(!validPid(b.pid)||!safeName(b.name,20))return jsonSend(s,400,{error:'پروفایل نامعتبر'});const existing=await getProfile(b.pid);if(existing&&!validToken(b.pid,b.token))return jsonSend(s,403,{error:'توکن پروفایل نامعتبر است'});const p=await upsertProfile(b.pid,safeName(b.name,20),/^(gold|blue|pink|purple|green|red)$/.test(b.avatar)?b.avatar:'gold');return jsonSend(s,200,{profile:publicProfile(p),token:tokenFor(b.pid)})}
+ if(q.method==='POST'&&u.pathname==='/api/stats/record'){const b=await parseBody(q);if(!rateAllowed(q,u.pathname,b.playerId))return jsonSend(s,429,{error:'کمی صبر کن'});if(b.source!=='real')return jsonSend(s,403,{error:'ثبت نتیجه آنلاین فقط از سمت سرور مجاز است'});const v=await recordStats(b,false);return jsonSend(s,v.error?400:200,v)}
+ if(q.method==='GET'&&u.pathname==='/api/lobby-chat')return jsonSend(s,200,{messages:await readLobbyChat()});
+ if(q.method==='POST'&&u.pathname==='/api/lobby-chat'){const b=await parseBody(q);if(!rateAllowed(q,u.pathname,b.pid))return jsonSend(s,429,{error:'درخواست‌ها بیش از حد مجاز است؛ کمی صبر کن'});const out=await addGlobalLobbyChat(b,q);return jsonSend(s,out.error?429:200,out)}
+ if(q.method==='GET'&&u.pathname==='/api/rooms'){const list=Object.values(rooms).filter(g=>g.phase==='lobby'&&g.seats.some(s=>!s)).sort((a,b)=>(b.active||0)-(a.active||0)).map(g=>({code:g.code,players:g.seats.filter(Boolean).length,capacity:4}));return jsonSend(s,200,{rooms:list})}
+ if(q.method==='POST'&&u.pathname==='/api/stream-ticket'){const b=await parseBody(q);if(!rateAllowed(q,u.pathname,b.pid))return jsonSend(s,429,{error:'کمی صبر کن'});if(!validToken(b.pid,b.token))return jsonSend(s,403,{error:'توکن معتبر نیست'});const g=rooms[b.room];if(!g||seatOf(g,b.pid)<0)return jsonSend(s,404,{error:'no seat'});const ticket=crypto.randomBytes(24).toString('hex');streamTickets.set(ticket,{pid:b.pid,room:b.room,expires:Date.now()+120000});return jsonSend(s,200,{ticket})}
+  if(q.method==='GET'&&u.pathname==='/api/stream'){const ticket=u.searchParams.get('ticket'),entry=streamTickets.get(ticket);if(!entry||entry.expires<Date.now()){streamTickets.delete(ticket);return jsonSend(s,403,{error:'ticket expired'})}const g=rooms[entry.room],pid=entry.pid;if(!g||seatOf(g,pid)<0)return jsonSend(s,404,{error:'no seat'});if(g.clients.size>=20)return jsonSend(s,429,{error:'اتاق بیش از حد اتصال دارد'});s.writeHead(200,{...CORS,'Content-Type':'text/event-stream','Cache-Control':'no-cache','Connection':'keep-alive','X-Accel-Buffering':'no'});const c={res:s,pid};g.clients.add(c);s.write('retry: 2000\n\n');push(g);s.on('close',()=>{if(g.clients.delete(c))push(g)});return}
+ if(q.method==='POST'&&(u.pathname==='/api/join'||u.pathname==='/api/act')){const b=await parseBody(q);if(!rateAllowed(q,u.pathname,b.pid))return jsonSend(s,429,{error:'درخواست‌ها بیش از حد مجاز است؛ کمی صبر کن'});const out=u.pathname==='/api/join'?join(b):act(b);return jsonSend(s,200,out)}
+ if(u.pathname==='/assets/bidel-table.png')return jsonSend(s,200,fs.readFileSync(path.join(__dirname,'assets','bidel-table.png')),'image/png');if(u.pathname==='/manifest.json')return jsonSend(s,200,MANIFEST,'application/manifest+json');if(u.pathname==='/icon.svg')return jsonSend(s,200,ICON,'image/svg+xml');if(u.pathname==='/sw.js')return jsonSend(s,200,fs.readFileSync(path.join(__dirname,'sw.js')),'text/javascript; charset=utf-8');const f=FILES[u.pathname];if(f)return jsonSend(s,200,fs.readFileSync(path.join(__dirname,f[0])),f[1]);return jsonSend(s,404,{error:'not found'})
+ }catch(e){console.error('HTTP error:',e);if(!s.headersSent)jsonSend(s,e.statusCode||500,{error:e.statusCode===413?'بدنه درخواست بیش از حد بزرگ است':'server'})}});
+server.listen(PORT,()=>console.log('Bidel online on :'+PORT));
+const cleanupTimer=setInterval(()=>{const now=Date.now();for(const[k,v]of streamTickets)if(v.expires<now)streamTickets.delete(k);for(const[k,v]of rateBuckets)if(now-v.start>60000)rateBuckets.delete(k)},60000);cleanupTimer.unref();
+let shuttingDown=false;
+function shutdown(){if(shuttingDown)return;shuttingDown=true;clearInterval(cleanupTimer);if(dbRetryTimer)clearTimeout(dbRetryTimer);console.log('Graceful shutdown started');for(const g of Object.values(rooms)){clearTimeout(g.t);for(const c of g.clients){try{c.res.end()}catch(e){}}g.clients.clear()}saveRooms();setTimeout(()=>{server.close(async()=>{try{if(pg?.pool)await pg.pool.end()}catch(e){console.error('PostgreSQL shutdown failed:',e.message)}process.exit(0)})},550);setTimeout(()=>process.exit(1),10000).unref()}
+process.on('SIGTERM',shutdown);process.on('SIGINT',shutdown);
+loadRooms();for(const g of Object.values(rooms)){if(g.phase==='play'&&g.trick&&g.trick.length===4)later(g,50,()=>resolve(g));else if(g.phase==='play')schedule(g);else if(g.phase==='sum')later(g,25000,()=>{if(g.phase==='sum')deal(g)})}void initDb();
 setInterval(()=>{for(const g of Object.values(rooms))for(const c of g.clients)c.res.write(': ping\n\n')},20000);
 setInterval(()=>{let changed=false;for(const k in rooms)if(!rooms[k].clients.size&&Date.now()-rooms[k].active>7200000){clearTimeout(rooms[k].t);delete rooms[k];changed=true}if(changed)saveRooms()},600000);
